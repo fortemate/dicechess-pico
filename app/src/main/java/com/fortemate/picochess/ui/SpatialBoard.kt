@@ -29,19 +29,39 @@ class SpatialBoard {
     private val hints = mutableListOf<Entity>()
     private val glow = paint(.16f, .89f, .72f)
 
+    private var lifted: Int? = null
+    private val captures = mutableListOf<Entity>()
+    private val coral = paint(1f, .24f, .13f)
+
     fun hints(c: Choice?) {
+        lifted?.let { tokens[it]?.second?.move(cell(it)) }
+        lifted = null
+        captures.forEach { it.enabled = false }
+        marks.forEach { it.enabled = false }
         hints.forEach { it.enabled = false }
         if (c == null) return
-        marks.forEach { it.enabled = false }
         if (c.from != null) {
+            val src = square(c.from)
+            lifted = src
+            tokens[src]?.second?.move(cell(src, .032f))
             marks[0].move(cell(square(c.from), .002f))
             marks[0].enabled = true
         }
         if (c.promotion != null) return
-        for ((i, s) in c.options.withIndex()) {
-            if (i == hints.size) hints.add(root.box(glow, 0f, 0f, 0f, .115f, .004f, .115f, .001f))
-            hints[i].move(cell(square(s), .002f))
-            hints[i].enabled = true
+        var normal = 0
+        var hits = 0
+        for (s in c.options) {
+            val dest = square(s)
+            val capture =
+                c.from != null &&
+                    (dest in tokens ||
+                        (tokens[square(c.from)]?.first?.uppercaseChar() == 'P' &&
+                            c.from[0] != s[0]))
+            val pool = if (capture) captures else hints
+            val i = if (capture) hits++ else normal++
+            if (i == pool.size) pool.add(root.disc(if (capture) coral else glow, 0f, .056f, .005f))
+            pool[i].move(cell(dest, .003f))
+            pool[i].enabled = true
         }
     }
 
@@ -281,14 +301,31 @@ class SpatialBoard {
             e.move(cell(if (i == 0) src else dest, .002f))
             e.enabled = true
         }
-        for (frame in 1..12) {
-            val t = frame / 12f
-            val u = t * t * (3 - 2 * t)
-            actor.move(
-                Vector3(a.x + (b.x - a.x) * u, .145f * 4 * t * (1 - t), a.z + (b.z - a.z) * u)
-            )
-            delay(22)
+        val after = layout(position)
+        val white = tokens.getValue(src).first.isUpperCase()
+        val victim =
+            tokens.entries
+                .firstOrNull { (i, token) ->
+                    token.first.isUpperCase() != white && after[i] != token.first
+                }
+                ?.value
+                ?.second
+                ?.components
+                ?.get<TransformComponent>()
+        try {
+            for (frame in 1..12) {
+                val t = frame / 12f
+                val u = t * t * (3 - 2 * t)
+                victim?.setScaleVector(Vector3((1.6f - 1.65f * t).coerceIn(.05f, 1f)))
+                actor.move(
+                    Vector3(a.x + (b.x - a.x) * u, .145f * 4 * t * (1 - t), a.z + (b.z - a.z) * u)
+                )
+                delay(22)
+            }
+        } finally {
+            victim?.setScaleVector(Vector3(1f))
+            actor.move(a)
         }
-        sync(layout(position))
+        sync(after)
     }
 }

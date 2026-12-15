@@ -14,6 +14,16 @@ class ReplayTest {
                 }
             val seed = lines.first().substringAfter('|').toLong()
             val turns = play(seed).toList()
+            for (turn in turns) {
+                for ((i, frame) in turn.frames.withIndex()) {
+                    val move = turn.moves.getOrNull(i)
+                    val dice = turn.copy(position = frame).feedback(nextMove = move)
+                    assertEquals(
+                        if (move == null) 0 else 1,
+                        dice.count { it.state == DieState.SELECTED }
+                    )
+                }
+            }
             assertEquals(lines.drop(1).dropLast(1), turns.map { it.trace() })
             assertEquals(
                 "DONE|" + seed + "|" + turns.size + "|" + turns.last().result,

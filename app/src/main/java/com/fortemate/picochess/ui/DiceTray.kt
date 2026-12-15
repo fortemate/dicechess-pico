@@ -42,6 +42,36 @@ class DiceTray {
         )
     }
 
+    var input: ((Int) -> Unit)? = null
+    private val colors =
+        listOf(
+            Color4(.98f, .85f, .62f, 1f),
+            Color4(.24f, .84f, .97f, 1f),
+            Color4(1f, .42f, .17f, 1f)
+        )
+    private val bodies = mutableListOf<PhysicallyBasedMaterial>()
+
+    fun tap(entity: Entity?) {
+        val slot = dice.indexOf(entity)
+        if (slot >= 0) {
+            android.util.Log.i("FortematePlay", "DIE|$slot")
+            input?.invoke(slot)
+        }
+    }
+
+    internal fun feedback(states: List<Die>) {
+        bodies.forEachIndexed { i, body ->
+            val color =
+                when (states.getOrNull(i)?.state) {
+                    DieState.SELECTED -> Color4(1f, .72f, .04f, 1f)
+                    DieState.BLOCKED -> Color4(.51f, .57f, .62f, 1f)
+                    DieState.USED -> Color4(.13f, .17f, .21f, 1f)
+                    else -> colors[i]
+                }
+            body.setBaseColor(color)
+        }
+    }
+
     fun setup() {
         val teal = material(.04f, .36f, .3f)
         val wood = material(.045f, .17f, .19f)
@@ -68,12 +98,13 @@ class DiceTray {
         val cube = MeshResource.createBox(size, .009f)
         val dot = MeshResource.createSphere(.008f)
         val ink = material(.009f, .014f, .037f)
-        val colors =
-            listOf(material(.98f, .85f, .62f), material(.24f, .84f, .97f), material(1f, .42f, .17f))
         val patterns = listOf("4", "08", "048", "0268", "02468", "023568")
         for (i in 0..2) {
-            val die = root.place(cube, colors[i], Vector3((i - 1) * .25f, lift - .0975f, .08f))
+            val body = material(1f, 1f, 1f).apply { setBaseColor(colors[i]) }
+            bodies.add(body)
+            val die = root.place(cube, body, Vector3((i - 1) * .25f, lift - .0975f, .08f))
             die.collider(size)
+            die.components.set(InteractableComponent())
             dice.add(die)
             for ((face, pattern) in patterns.withIndex()) for (c in pattern) {
                 val k = c.digitToInt()
@@ -112,6 +143,7 @@ class DiceTray {
 
     suspend fun roll(): List<Int>? {
         check(dice.size == 3)
+        feedback(emptyList())
         for (die in dice) {
             die.components.remove(PhysicsVelocityComponent::class.java)
             die.components.remove(RigidBodyComponent::class.java)

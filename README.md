@@ -10,7 +10,9 @@ This is Fortemate’s Kotlin prototype for the PICO Space Program. You can play 
 
 Read the [board coordinates](docs/coordinates.png) from White’s side. Files run from a to h left to right, and ranks run from 1 to 8 from near to far. Both pairs of opposite edges show the same labels.
 
-Select **Play white**, then **Roll dice**. Each face corresponds to a piece, from 1 for a pawn through knight, bishop, rook and queen to 6 for a king. Select a highlighted square and a destination. The side panel offers the same choices. Use **Back** to change the selected piece before committing a move.
+Select **Play white**, then tap any die in the tray or press **Roll dice**. Each face corresponds to a piece, from 1 for a pawn through knight, bishop, rook and queen to 6 for a king. Tap a ready die in the tray or on the panel to highlight its playable pieces. You can also select a highlighted piece directly. It lifts, and the matching die turns gold. Mint circles show open destinations and coral circles show captures. Tap a destination to move or **Back** to clear the selection. The side panel offers the same choices.
+
+Dark dice are spent. Grey dice are blocked for now. Check them again after moving a piece, as a newly opened line can make another die playable.
 
 The engine offers moves that lead to a legal turn. Use as many dice as possible unless you capture the king first. A blocked roll passes automatically. The game does not save on exit.
 

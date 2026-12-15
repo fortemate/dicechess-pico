@@ -6,7 +6,9 @@ import java.util.Random
 data class Choice(
     val legal: List<String>,
     val from: String? = null,
-    val promotion: String? = null
+    val promotion: String? = null,
+    val filterFace: Int? = null,
+    private val sources: List<String>? = null
 ) {
     val options
         get() =
@@ -14,16 +16,30 @@ data class Choice(
                 promotion != null -> legal.filter { it.startsWith(promotion) }
                 from != null ->
                     legal.filter { it.startsWith(from) }.map { it.substring(2, 4) }.distinct()
-                else -> legal.map { it.take(2) }.distinct()
+                else -> sources ?: legal.map { it.take(2) }.distinct()
             }
+
+    fun filterBy(face: Int, position: String): Choice {
+        if (promotion != null) return this
+        if (filterFace == face) return this
+        val pieces = layout(position)
+        val matches =
+            legal
+                .map { it.take(2) }
+                .distinct()
+                .filter { pieceFace(pieces.getValue(square(it))) == face }
+        if (matches.isEmpty()) return this
+        return Choice(legal, filterFace = face, sources = matches)
+    }
 
     fun pick(value: String): Pair<Choice, String?> {
         if (value == from) return this to null
         if (value == "Back") return Choice(legal) to null
-        if (promotion != null && value in options) return this to value
+        if (promotion != null) return this to value.takeIf { it in options }
+        if (sources != null && value !in sources) return this to null
         if (value.length != 2) return this to null
         if (legal.any { it.startsWith(value) }) return Choice(legal, value) to null
-        if (from == null || value !in options || promotion != null) return this to null
+        if (from == null || value !in options) return this to null
         val moves = legal.filter { it.startsWith(from + value) }
         return if (moves.size == 1) this to moves.single()
         else Choice(legal, from, from + value) to null
