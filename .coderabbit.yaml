@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: en-US
+reviews:
+  profile: assertive
+  auto_review:
+    enabled: true
+    drafts: false
+  path_filters:
+    - "!**/build/**"
+    - "!**/*.jar"
+    - "!**/*.ktx"
+  path_instructions:
+    - path: "**/*.kt"
+      instructions: |
+        Keep rule decisions in the canonical Dice Chess engine. Check blocked
+        rolls, king capture, dice consumption, seeded replay, cancellation
+        and stale results. Keep bot search off the UI thread. Distinguish
+        JVM tests from actual PICO emulator evidence.
+    - path: "**/*.gradle.kts"
+      instructions: |
+        Check pinned engine revisions and runtime dependencies. Flag accidental
+        inclusion of SDK binaries or signing material.

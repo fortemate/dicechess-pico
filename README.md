@@ -1,0 +1,39 @@
+# Dice Chess for PICO
+
+Roll three dice, move the matching pieces and capture the king. A pawn can open a line for a queen **on the same turn**. The order of the moves matters.
+
+This is Fortemate’s Kotlin prototype for the PICO Space Program. You can play White against a bot or watch two bots play. The screenshot shows the emulator after d2–d4.
+
+![A tilted chessboard with a dice tray and the remaining rook and queen choices](docs/prototype.png)
+
+## Play
+
+Select **Play white**, then **Roll dice**. Each face corresponds to a piece, from 1 for a pawn through knight, bishop, rook and queen to 6 for a king. Select a highlighted square and a destination. The side panel offers the same choices. Use **Back** to change the selected piece before committing a move.
+
+The engine offers moves that lead to a legal turn. Use as many dice as possible unless you capture the king first. A blocked roll passes automatically. The game does not save on exit.
+
+## Build from source
+
+Use JDK 17, Git and Android SDK 35. Set ANDROID_HOME to your SDK directory and start an arm64 PICO emulator. Review the [PICO SDK terms](https://developer.picoxr.com/document/distribute/sdk-license-terms/) before resolving the SDK dependencies. Gradle downloads the dependencies on the first build.
+
+```sh
+git clone --recurse-submodules https://github.com/fortemate/dicechess-pico.git
+cd dicechess-pico
+./gradlew :app:spotlessCheck :app:testDebugUnitTest :app:assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell am start -n com.fortemate.dicechess.pico/com.fortemate.picochess.platform.LaunchActivity
+```
+
+For an existing checkout run `git submodule update --init` after switching revisions. Use **Watch bots** for a hands-free game. To see the settled rolls and moves, run `adb logcat -s DiceLab FortemateGame FortematePlay`.
+
+## What runs where
+
+- The [existing Dice Chess engine](https://github.com/fortemate/dicechess-engine) supplies the rules and bots. The engine module builds a pinned public revision and exposes a small Scala bridge to Kotlin.
+- The PICO client creates the board and pieces from geometry, simulates three dice in a tray and reads their upper faces once they settle. The bot seed controls tie breaking. Physics can produce a different game each run.
+- One interactive surface covers the board. The client transforms tap coordinates into board space before choosing a square. Thanks to the PICO developer community for suggesting this approach.
+
+The JVM tests replay recorded games and check move selection, castling, blocked rolls and board coordinates. They cannot validate headset ergonomics. Tested on the PICO 6.3.1 emulator on Apple silicon. Headset testing is pending.
+
+## Licensing and origin
+
+Fortemate source is licensed under [AGPL-3.0-only](LICENSE). The engine retains its own license. The Android scaffold was adapted from [PICO Physics](https://github.com/Pico-Developer/PICO-Spatial-SDK-Sample-Physics/tree/47fa856) under [Apache 2.0](LICENSE-APACHE). See [PICO’s copyright notice](PICO-NOTICE.txt). We changed the package, resources, dependencies and scene, replacing the domino sample with the chess client. The Gradle wrapper is distributed under Apache 2.0. PICO SDK binaries are not included.
