@@ -64,7 +64,9 @@ private fun MatchPanel(tray: DiceTray, board: SpatialBoard, back: () -> Unit) {
                 for ((i, frame) in next.frames.withIndex()) {
                     if (i > 0) board.show(frame, next.moves[i - 1])
                     tray.feedback(
-                        next.copy(position = frame).feedback(nextMove = next.moves.getOrNull(i))
+                        withContext(Dispatchers.Default) {
+                            next.copy(position = frame).feedback(nextMove = next.moves.getOrNull(i))
+                        }
                     )
                     history =
                         previous +
@@ -208,7 +210,7 @@ fun MainScreen() {
         initial = { content, attachments ->
             content.addEntity(tray.root)
             tray.setup()
-            content.addEntity(board.root)
+            content.addEntity(board.origin)
             board.setup(content)
             ready = true
             attachments.entity("match")?.let {
@@ -237,6 +239,13 @@ private fun PlayPanel(tray: DiceTray, board: SpatialBoard, back: () -> Unit) {
     var states by remember { mutableStateOf(listOf<Die>()) }
     var page by remember { mutableStateOf(0) }
     var over by remember { mutableStateOf(false) }
+    var confirmExit by remember { mutableStateOf(false) }
+    LaunchedEffect(confirmExit) {
+        if (confirmExit) {
+            delay(7000)
+            confirmExit = false
+        }
+    }
     var notice by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(notice) {
         if (notice != null) {
@@ -256,6 +265,7 @@ private fun PlayPanel(tray: DiceTray, board: SpatialBoard, back: () -> Unit) {
         display(turn.feedback(next, previous = states, preferred = slot))
     }
     fun onDie(slot: Int) {
+        confirmExit = false
         rollGate?.let {
             it.complete(Unit)
             return
@@ -272,6 +282,7 @@ private fun PlayPanel(tray: DiceTray, board: SpatialBoard, back: () -> Unit) {
         }
     }
     fun select(s: String) {
+        confirmExit = false
         val old = choice ?: return
         val (next, move) = old.pick(s)
         notice = null
@@ -324,11 +335,13 @@ private fun PlayPanel(tray: DiceTray, board: SpatialBoard, back: () -> Unit) {
                 if (t.side == 1) {
                     hint = "Black moves"
                     for ((j, move) in t.moves.withIndex()) {
-                        display(turn.feedback(nextMove = move))
+                        val frame = turn
+                        display(
+                            withContext(Dispatchers.Default) { frame.feedback(nextMove = move) }
+                        )
+                        delay(180)
                         board.show(t.frames[j + 1], move)
                         turn = t.copy(position = t.frames[j + 1], moves = t.moves.take(j + 1))
-                        display(turn.feedback(nextMove = t.moves.getOrNull(j + 1)))
-                        delay(200)
                     }
                 } else {
                     while (true) {
@@ -347,6 +360,7 @@ private fun PlayPanel(tray: DiceTray, board: SpatialBoard, back: () -> Unit) {
                         hint = "Moving…"
                         val before = t.position
                         t = withContext(Dispatchers.Default) { game.choose(before, move) }
+                        display(turn.feedback(Choice(legal), nextMove = move, previous = states))
                         board.show(t.position, move)
                         turn = t
                     }
@@ -457,16 +471,77 @@ private fun PlayPanel(tray: DiceTray, board: SpatialBoard, back: () -> Unit) {
                 }
             } else if (rollGate != null) {
                 val gate = rollGate
-                Option("Roll dice") { gate?.complete(Unit) }
+                Option("Roll dice") {
+                    confirmExit = false
+                    gate?.complete(Unit)
+                }
             } else if (over) Option("Main menu") { back() }
         }
         label(
-            if (turn.index == 0) "Roll to begin"
+            if (confirmExit && !over) "Leave this game?"
+            else if (turn.index == 0) "Roll to begin"
             else "Turn " + turn.index + "    " + turn.moves.joinToString("   "),
             34,
             ivory
         )
-        if (!over) Option("Exit game", 320) { back() }
+        // The old exit target becomes Keep playing, so a repeated tap is safe.
+        if (!over) {
+            if (confirmExit) {
+                Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    Option("Keep playing", 320) { confirmExit = false }
+                    Option("Leave", 236) {
+                        if (confirmExit) {
+                            Log.i("FortematePlay", "EXIT|confirmed")
+                            back()
+                        }
+                    }
+                }
+            } else
+                Option("Exit game", 320) {
+                    Log.i("FortematePlay", "EXIT|requested")
+                    confirmExit = true
+                }
+        }
+    }
+}
+
+@Composable
+private fun RulesPanel(back: () -> Unit) {
+    var page by remember { mutableStateOf(0) }
+    Column(
+        Modifier.background(ink, RoundedCornerShape(54.dp)).padding(46.dp).size(590.dp, 1050.dp),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        label("HOW TO PLAY       ${page + 1} / 2", 32, mint)
+        if (page == 0) {
+            label("Capture the king", 54)
+            label("Tap a die to roll all three. Each die lets you move a matching piece.", 36)
+            label("1  Pawn           4  Rook", 39, amber)
+            label("2  Knight         5  Queen", 39, amber)
+            label("3  Bishop         6  King", 39, amber)
+            label("Tap a piece, then a mint circle to move or a coral circle to capture.", 36)
+            label("Tap Back to change your choice.", 34, mint)
+        } else {
+            label("Order matters", 54)
+            label(
+                "Use as many dice as possible. The board highlights choices that let you do this.",
+                36
+            )
+            label("Try a pawn first", 40, amber)
+            label(
+                "Moving d2 to d4 can open the way for your queen on d1. A grey die can become playable.",
+                36
+            )
+            label(
+                "You can move a piece twice with two matching dice. Castling uses 6 and 4 together.",
+                35
+            )
+            label("Taking the king wins immediately.", 34, mint)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Option("Main menu", 288) { back() }
+            Option(if (page == 0) "Next" else "Previous", 284) { page = 1 - page }
+        }
     }
 }
 
@@ -475,6 +550,7 @@ private fun Modes(tray: DiceTray, board: SpatialBoard) {
     var mode by remember { mutableStateOf("menu") }
     when (mode) {
         "player" -> PlayPanel(tray, board) { mode = "menu" }
+        "rules" -> RulesPanel { mode = "menu" }
         "auto" -> MatchPanel(tray, board) { mode = "menu" }
         else -> {
             LaunchedEffect(Unit) { board.reset() }
@@ -489,7 +565,7 @@ private fun Modes(tray: DiceTray, board: SpatialBoard) {
                 label("Roll three dice. Move the matching pieces. Capture the king.", 37)
                 Option("Play white") { mode = "player" }
                 Option("Watch bots") { mode = "auto" }
-                label("Greedy   /   Aggressive", 34, amber)
+                Option("How to play") { mode = "rules" }
             }
         }
     }

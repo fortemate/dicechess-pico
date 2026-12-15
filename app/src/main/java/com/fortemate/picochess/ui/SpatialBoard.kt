@@ -8,7 +8,9 @@ import kotlin.math.*
 import kotlinx.coroutines.delay
 
 class SpatialBoard {
-    val root = Entity()
+    // Keep an identity parent in SpatialView space for inverse hit transforms.
+    val origin = Entity()
+    private val root = Entity().also { origin.addChild(it) }
     private val surface = Entity()
     private lateinit var converter: SpatialCoordinateSpaceConverter
     var input: ((String) -> Unit)? = null
@@ -23,10 +25,13 @@ class SpatialBoard {
 
     internal fun hit(entity: Entity?, position: Vector3): String? {
         if (adjusting || entity != surface) return null
-        // Convert SpatialView pixels to metres, then undo the board pose and scale.
-        val space = converter.localSpatialCoordinateSpace
-        val point = converter.convertPosition(position, ViewCoordinateSpace.Local, space)
-        val local = root.convertPositionFrom(point, space.origin)
+        val point =
+            converter.convertPosition(
+                position,
+                ViewCoordinateSpace.Local,
+                converter.localSpatialCoordinateSpace
+            )
+        val local = root.convertPositionFrom(point, origin)
         return boardSquare(local.x, local.z)
     }
 
@@ -332,7 +337,12 @@ class SpatialBoard {
             e.enabled = true
         }
         val after = layout(position)
-        val white = tokens.getValue(src).first.isUpperCase()
+        val piece = tokens.getValue(src).first
+        val white = piece.isUpperCase()
+        val castle = castleRook(piece, move)
+        val rook = castle?.let { tokens.getValue(it.first).second }
+        val rookStart = castle?.let { cell(it.first) }
+        val rookEnd = castle?.let { cell(it.second) }
         val victim =
             tokens.entries
                 .firstOrNull { (i, token) ->
@@ -347,13 +357,21 @@ class SpatialBoard {
                 val t = frame / 12f
                 val u = t * t * (3 - 2 * t)
                 victim?.setScaleVector(Vector3((1.6f - 1.65f * t).coerceIn(.05f, 1f)))
+                if (rook != null && rookStart != null && rookEnd != null) {
+                    rook.move(Vector3(rookStart.x + (rookEnd.x - rookStart.x) * u, 0f, rookStart.z))
+                }
                 actor.move(
-                    Vector3(a.x + (b.x - a.x) * u, .145f * 4 * t * (1 - t), a.z + (b.z - a.z) * u)
+                    Vector3(
+                        a.x + (b.x - a.x) * u,
+                        (if (castle == null) .145f else .23f) * 4 * t * (1 - t),
+                        a.z + (b.z - a.z) * u
+                    )
                 )
                 delay(22)
             }
         } finally {
             victim?.setScaleVector(Vector3(1f))
+            if (rookStart != null) rook?.move(rookStart)
             actor.move(a)
         }
         sync(after)

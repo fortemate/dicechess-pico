@@ -6,6 +6,26 @@ import org.junit.Test
 
 class DiceFeedbackTest {
     @Test
+    fun castleHighlightsAndSpendsBothDice() {
+        val dice = listOf(4, 6, 2)
+        val state = Engine.withDice("4k3/8/8/8/8/8/8/4K2R w K - 0 1", dice.toIntArray())
+        val roll = Turn(1, 0, dice, emptyList(), state)
+        val selected = roll.feedback(nextMove = "e1g1")
+        assertEquals(
+            listOf(DieState.SELECTED, DieState.SELECTED, DieState.BLOCKED),
+            selected.map { it.state }
+        )
+        val after = roll.copy(position = Engine.applyMicroMove(state, "e1g1"))
+        assertEquals(
+            listOf(DieState.USED, DieState.USED, DieState.BLOCKED),
+            after.feedback(previous = selected).map { it.state }
+        )
+        assertEquals(square("h1") to square("f1"), castleRook('K', "e1g1"))
+        assertEquals(square("a8") to square("d8"), castleRook('k', "e8c8"))
+        assertNull(castleRook('Q', "e1g1"))
+    }
+
+    @Test
     fun everyOpeningRollRespectsLegalMovesAndPhysicalSlots() {
         for (a in 1..6) for (b in 1..6) for (c in 1..6) {
             val game = PlayerGame(42)

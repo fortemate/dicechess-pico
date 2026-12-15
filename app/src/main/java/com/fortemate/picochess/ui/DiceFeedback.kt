@@ -33,6 +33,8 @@ internal fun Turn.feedback(
             else -> emptySet()
         }
     val selected = (choice?.from ?: nextMove)?.let(::face) ?: choice?.filterFace
+    val castle =
+        nextMove != null && castleRook(pieces.getValue(square(nextMove.take(2))), nextMove) != null
     val slots =
         dice.indices
             .filter { previous.getOrNull(it)?.state != DieState.USED }
@@ -50,8 +52,9 @@ internal fun Turn.feedback(
         if (remaining.remove(value))
             states[i] =
                 when {
+                    (value == selected || (castle && value == 4)) && value !in remaining ->
+                        DieState.SELECTED
                     value !in playable -> DieState.BLOCKED
-                    value == selected && value !in remaining -> DieState.SELECTED
                     else -> DieState.READY
                 }
     }
