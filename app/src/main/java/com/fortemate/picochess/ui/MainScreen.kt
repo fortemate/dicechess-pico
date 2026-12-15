@@ -185,7 +185,7 @@ fun MainScreen() {
             board.setup(content)
             ready = true
             attachments.entity("match")?.let {
-                it.components.get<TransformComponent>()?.setPosition(Vector3(.585f, .185f, .02f))
+                it.components.get<TransformComponent>()?.setPosition(Vector3(.655f, .185f, .02f))
                 content.addEntity(it)
             }
         },

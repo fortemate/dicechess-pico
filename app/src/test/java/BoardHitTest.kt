@@ -5,6 +5,19 @@ import org.junit.Test
 
 class BoardHitTest {
     @Test
+    fun edgeLabelsAgreeWithEveryPlayableSquare() {
+        val files = BoardEdge.FILES.labels
+        val ranks = BoardEdge.RANKS.labels
+        assertEquals(8, files.length)
+        assertEquals(8, ranks.length)
+        for (row in 0..7) for (col in 0..7) {
+            val x = (col - 3.5f) * CELL_PITCH
+            val z = (row - 3.5f) * CELL_PITCH
+            assertEquals("${files[col]}${ranks[row]}", boardSquare(x, z))
+        }
+    }
+
+    @Test
     fun centersAndInteriorEdges() {
         for (i in 0..63) {
             for (dx in listOf(-.499f, 0f, .499f)) for (dz in listOf(-.499f, 0f, .499f)) {

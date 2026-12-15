@@ -118,6 +118,26 @@ class SpatialBoard {
     private fun cell(i: Int, y: Float = 0f) =
         Vector3((i % 8 - 3.5f) * pitch, y, (i / 8 - 3.5f) * pitch)
 
+    private fun addFrame() {
+        // Leave space behind the tall back row so the far labels clear the pieces.
+        val clearance = .105f
+        val centerZ = -clearance / 2
+        val outer = FRAME_SIDE + .016f
+        root.box(rim, 0f, -.038f, centerZ, outer + .023f, .066f, outer + clearance + .023f, .022f)
+        root.box(gold, 0f, -.007f, centerZ, outer, .009f, outer + clearance, .004f)
+        root.box(dark, 0f, -.005f, centerZ, FRAME_SIDE, .009f, FRAME_SIDE + clearance)
+        val offset = (PLAY_SIDE + FRAME_WIDTH) / 2
+        fun labelMaterial(edge: BoardEdge) =
+            paint(1f, 1f, 1f).apply { setBaseColorTexture(TextureResource.create(edge.texture())) }
+        val files = labelMaterial(BoardEdge.FILES)
+        val ranks = labelMaterial(BoardEdge.RANKS)
+        root.box(files, 0f, -.001f, -offset - clearance, PLAY_SIDE, .002f, FRAME_WIDTH, 0f)
+        root.box(files, 0f, -.001f, offset, PLAY_SIDE, .002f, FRAME_WIDTH, 0f)
+        for (pos in listOf(-offset, offset)) {
+            root.box(ranks, pos, -.001f, 0f, FRAME_WIDTH, .002f, PLAY_SIDE, 0f)
+        }
+    }
+
     fun setup(space: SpatialCoordinateSpaceConverter) {
         converter = space
         root.move(Vector3(-.28f, .213f, -.095f))
@@ -125,15 +145,13 @@ class SpatialBoard {
         root.components
             .get<TransformComponent>()!!
             .setQuaternion(Quat(sin(angle), 0f, 0f, cos(angle)))
-        root.box(rim, 0f, -.038f, 0f, 1.055f, .066f, 1.055f, .022f)
-        root.box(gold, 0f, -.007f, 0f, 1.028f, .009f, 1.028f, .004f)
-        root.box(dark, 0f, -.005f, 0f, 1.013f, .009f, 1.013f)
-        val side = 8 * pitch
+        addFrame()
         surface.move(Vector3(0f, -.006f, 0f))
         surface.components.set(InteractableComponent())
         surface.components.set(
             CollisionComponent(
-                collisionShape = listOf(ShapeResource.createBox(Vector3(side, .012f, side))),
+                collisionShape =
+                    listOf(ShapeResource.createBox(Vector3(PLAY_SIDE, .012f, PLAY_SIDE))),
                 physicsMaterial = PhysicsMaterialResource()
             )
         )
