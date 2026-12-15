@@ -185,11 +185,13 @@ fun MainScreen() {
             board.setup(content)
             ready = true
             attachments.entity("match")?.let {
-                it.components.get<TransformComponent>()?.setPosition(Vector3(.655f, .185f, .02f))
+                it.components.get<TransformComponent>()?.setPosition(Vector3(.77f, .185f, .02f))
                 content.addEntity(it)
             }
         },
-        attachments = { AttachmentPanel(id = "match") { if (ready) Modes(tray, board) } }
+        attachments = {
+            AttachmentPanel(id = "match") { if (ready) BoardControls(board) { Modes(tray, board) } }
+        }
     )
 }
 
@@ -385,6 +387,137 @@ private fun Modes(tray: DiceTray, board: SpatialBoard) {
                 Option("Play white") { mode = "player" }
                 Option("Watch bots") { mode = "auto" }
                 label("Greedy   /   Aggressive", 34, amber)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BoardControls(board: SpatialBoard, game: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("board", 0) }
+    var mode by remember {
+        mutableStateOf(
+            BoardMode.values().find { it.name == prefs.getString("mode", null) }
+                ?: BoardMode.COMFORT
+        )
+    }
+    var editing by remember { mutableStateOf(false) }
+    var view by
+        remember(mode) {
+            val v = mode.defaults
+            mutableStateOf(
+                BoardView(
+                        prefs.getInt("$mode.size", v.size),
+                        prefs.getInt("$mode.distance", v.distance),
+                        prefs.getInt("$mode.tilt", v.tilt)
+                    )
+                    .bounded()
+            )
+        }
+    SideEffect { board.adjusting = editing }
+    LaunchedEffect(view) { board.position(view) }
+    fun update(next: BoardView) {
+        view = next.bounded()
+        prefs
+            .edit()
+            .putInt("$mode.size", view.size)
+            .putInt("$mode.distance", view.distance)
+            .putInt("$mode.tilt", view.tilt)
+            .apply()
+    }
+    // Keep the game and its running coroutines composed when only the settings are visible.
+    androidx.compose.ui.layout.Layout(
+        content = {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                game()
+                Button(
+                    onClick = { editing = true },
+                    modifier =
+                        Modifier.size(634.dp, 102.dp).background(ink, RoundedCornerShape(50.dp))
+                ) {
+                    label("Board settings  ·  " + mode.title, 35, mint)
+                }
+            }
+            if (editing)
+                Column(
+                    Modifier.background(ink, RoundedCornerShape(54.dp))
+                        .padding(40.dp)
+                        .size(590.dp, 1170.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                        Option("Reset", 260) { update(mode.defaults) }
+                        Option("Done", 310) { editing = false }
+                    }
+                    label("BOARD    /    " + mode.title.uppercase(), 39, mint)
+                    for (m in BoardMode.values()) {
+                        Button(
+                            onClick = {
+                                mode = m
+                                prefs.edit().putString("mode", m.name).apply()
+                            },
+                            modifier = Modifier.size(590.dp, 92.dp)
+                        ) {
+                            label(
+                                if (mode == m) "✓  " + m.title else m.title,
+                                37,
+                                if (mode == m) amber else ivory
+                            )
+                        }
+                    }
+                    Stepper("Size", view.size.toString() + "%", view.size > 80, view.size < 115) {
+                        update(view.copy(size = view.size + 5 * it))
+                    }
+                    Stepper(
+                        "Distance",
+                        when {
+                            view.distance < 0 -> "${-view.distance} cm closer"
+                            view.distance > 0 -> "${view.distance} cm farther"
+                            else -> "Default"
+                        },
+                        view.distance > -15,
+                        view.distance < 10
+                    ) {
+                        update(view.copy(distance = view.distance + 5 * it))
+                    }
+                    Stepper("Tilt", view.tilt.toString() + "°", view.tilt > 0, view.tilt < 65) {
+                        update(view.copy(tilt = view.tilt + 5 * it))
+                    }
+                    label("Settings saved automatically", 32, mint)
+                }
+        }
+    ) { children, constraints ->
+        val active = children.last().measure(constraints)
+        layout(active.width, active.height) { active.place(0, 0) }
+    }
+}
+
+@Composable
+private fun Stepper(
+    title: String,
+    value: String,
+    less: Boolean,
+    more: Boolean,
+    change: (Int) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            label(title, 37)
+            label(value, 37, amber)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            for (direction in listOf(-1, 1)) {
+                val enabled = if (direction < 0) less else more
+                Button(
+                    onClick = { if (enabled) change(direction) },
+                    modifier = Modifier.size(286.dp, 98.dp)
+                ) {
+                    label(if (direction < 0) "−" else "+", 48, if (enabled) ivory else Color.Gray)
+                }
             }
         }
     }

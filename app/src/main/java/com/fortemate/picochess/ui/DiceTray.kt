@@ -9,7 +9,7 @@ import kotlin.random.Random
 import kotlinx.coroutines.delay
 
 class DiceTray {
-    private val lift = -.398f
+    private val lift = -.508f
     val root = Entity()
     private val dice = mutableListOf<Entity>()
     private val size = Vector3(.105f)
@@ -72,7 +72,7 @@ class DiceTray {
             listOf(material(.98f, .85f, .62f), material(.24f, .84f, .97f), material(1f, .42f, .17f))
         val patterns = listOf("4", "08", "048", "0268", "02468", "023568")
         for (i in 0..2) {
-            val die = root.place(cube, colors[i], Vector3((i - 1) * .25f, .12f + lift, 0f))
+            val die = root.place(cube, colors[i], Vector3((i - 1) * .25f, lift - .0975f, .08f))
             die.collider(size)
             dice.add(die)
             for ((face, pattern) in patterns.withIndex()) for (c in pattern) {

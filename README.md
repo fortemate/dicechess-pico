@@ -14,6 +14,12 @@ Select **Play white**, then **Roll dice**. Each face corresponds to a piece, fro
 
 The engine offers moves that lead to a legal turn. Use as many dice as possible unless you capture the king first. A blocked roll passes automatically. The game does not save on exit.
 
+## Board settings
+
+Open **Board settings** below the side panel, including during a match. **Tabletop** lays the board flat, **Comfort** keeps the original 55° tilt and [**Focus**](docs/focus.png) brings a larger board 15 cm closer at 65°. For Tabletop, look down from above or increase the tilt to see past the pieces.
+
+Adjust size (80–115%), distance (15 cm closer to 10 cm farther than the original position) and tilt (0–65°) in steps of 5%, 5 cm and 5°. Each preset remembers its own changes on this device. **Reset** restores the selected preset. **Done** returns to the game. Board taps are disabled during setup, but bots continue playing.
+
 ## Build from source
 
 Use JDK 17, Git and Android SDK 35. Set ANDROID_HOME to your SDK directory and start an arm64 PICO emulator. Review the [PICO SDK terms](https://developer.picoxr.com/document/distribute/sdk-license-terms/) before resolving the SDK dependencies. Gradle downloads the dependencies on the first build.

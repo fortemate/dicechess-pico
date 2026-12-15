@@ -13,8 +13,10 @@ class SpatialBoard {
     private lateinit var converter: SpatialCoordinateSpaceConverter
     var input: ((String) -> Unit)? = null
 
+    internal var adjusting = false
+
     fun tap(entity: Entity?, position: Vector3) {
-        if (entity != surface) return
+        if (adjusting || entity != surface) return
         // Convert SpatialView pixels to metres, then undo the board pose and scale.
         val space = converter.localSpatialCoordinateSpace
         val point = converter.convertPosition(position, ViewCoordinateSpace.Local, space)
@@ -138,13 +140,18 @@ class SpatialBoard {
         }
     }
 
-    fun setup(space: SpatialCoordinateSpaceConverter) {
-        converter = space
-        root.move(Vector3(-.28f, .213f, -.095f))
-        val angle = .48f
+    internal fun position(view: BoardView) {
+        root.move(Vector3(view.x, view.y, view.z))
+        val angle = view.radians / 2
+        root.components.get<TransformComponent>()!!.setScaleVector(Vector3(view.scale))
         root.components
             .get<TransformComponent>()!!
             .setQuaternion(Quat(sin(angle), 0f, 0f, cos(angle)))
+        android.util.Log.i("FortematePlay", "VIEW|$view")
+    }
+
+    fun setup(space: SpatialCoordinateSpaceConverter) {
+        converter = space
         addFrame()
         surface.move(Vector3(0f, -.006f, 0f))
         surface.components.set(InteractableComponent())
