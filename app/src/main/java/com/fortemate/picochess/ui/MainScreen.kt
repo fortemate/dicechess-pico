@@ -19,6 +19,7 @@ import com.pico.spatial.ui.design.Button
 import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.foundation.content.SpatialView
 import com.pico.spatial.ui.foundation.gesture.TargetEntity
+import com.pico.spatial.ui.foundation.gesture.detectSpatialPointerEvent
 import com.pico.spatial.ui.foundation.gesture.detectSpatialTapGesture
 import kotlinx.coroutines.*
 
@@ -176,13 +177,34 @@ fun MainScreen() {
     val context = LocalContext.current
     SpatialView(
         modifier =
-            Modifier.size(3200.dp, 2700.dp).pointerInput(board) {
-                detectSpatialTapGesture(context = context, targetedToEntity = TargetEntity.any()) {
-                    v ->
-                    if (!board.adjusting) tray.tap(v.targetEntity)
-                    board.tap(v.targetEntity, Vector3(v.position.x, v.position.y, v.position.z))
+            Modifier.size(3200.dp, 2700.dp)
+                .pointerInput(board) {
+                    detectSpatialTapGesture(
+                        context = context,
+                        targetedToEntity = TargetEntity.any()
+                    ) { v ->
+                        if (!board.adjusting) tray.tap(v.targetEntity)
+                        board.tap(v.targetEntity, Vector3(v.position.x, v.position.y, v.position.z))
+                    }
                 }
-            },
+                // Observe the press before the tap detector consumes it. Only a
+                // completed SDK tap above can ever commit a move.
+                .pointerInput(board) {
+                    try {
+                        detectSpatialPointerEvent(context, TargetEntity.any()) { events ->
+                            val e = events.singleOrNull()?.takeIf { it.pressed && !board.adjusting }
+                            val target = e?.targetedEntity
+                            board.preview(
+                                if (e == null) null else board.hit(target, Vector3(e.x, e.y, e.z))
+                            )
+                            tray.preview(target)
+                            false
+                        }
+                    } finally {
+                        board.preview(null)
+                        tray.preview(null)
+                    }
+                },
         initial = { content, attachments ->
             content.addEntity(tray.root)
             tray.setup()
@@ -215,7 +237,15 @@ private fun PlayPanel(tray: DiceTray, board: SpatialBoard, back: () -> Unit) {
     var states by remember { mutableStateOf(listOf<Die>()) }
     var page by remember { mutableStateOf(0) }
     var over by remember { mutableStateOf(false) }
+    var notice by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(notice) {
+        if (notice != null) {
+            delay(1400)
+            notice = null
+        }
+    }
     fun display(value: List<Die>) {
+        notice = null
         states = value
         tray.feedback(value)
     }
@@ -232,22 +262,36 @@ private fun PlayPanel(tray: DiceTray, board: SpatialBoard, back: () -> Unit) {
         }
         val c = choice ?: return
         val die = states.getOrNull(slot) ?: return
-        if (die.state == DieState.READY && c.promotion == null)
-            update(c.filterBy(die.face, turn.position), slot)
+        if (c.promotion != null) return
+        Log.i("FortematePlay", "CHIP|$slot|${die.face}|${die.state}")
+        when (die.state) {
+            DieState.READY -> update(c.filterBy(die.face, turn.position), slot)
+            DieState.BLOCKED -> notice = "${die.name} blocked"
+            DieState.USED -> notice = "${die.name} used"
+            DieState.SELECTED -> notice = null
+        }
     }
     fun select(s: String) {
         val old = choice ?: return
         val (next, move) = old.pick(s)
+        notice = null
         if (move != null) {
+            Log.i("FortematePlay", "MOVE|$move")
             choice = null
             board.hints(null)
             pending?.complete(move)
-        } else if (next !== old) update(next)
+        } else if (next !== old) {
+            update(next)
+        } else if (old.from != s && old.promotion == null) {
+            notice = "$s unavailable"
+            Log.i("FortematePlay", "UNAVAILABLE|$s")
+        }
     }
     DisposableEffect(board) {
         tray.input = { onDie(it) }
         board.input = { select(it) }
         onDispose {
+            tray.preview(null)
             tray.input = null
             tray.feedback(emptyList())
             board.input = null
@@ -344,13 +388,14 @@ private fun PlayPanel(tray: DiceTray, board: SpatialBoard, back: () -> Unit) {
         label("You  ·  White     /     Aggressive", 34, ivory)
         label(
             when {
+                notice != null -> notice.orEmpty()
                 c?.promotion != null -> "Promote"
                 c?.from != null -> "Move " + c.from + " to"
                 c?.filterFace != null -> "Pick a piece"
                 else -> hint
             },
-            49,
-            mint
+            if (notice == null) 49 else 42,
+            if (notice == null) mint else amber
         )
         if (states.isEmpty())
             label(
@@ -361,7 +406,6 @@ private fun PlayPanel(tray: DiceTray, board: SpatialBoard, back: () -> Unit) {
         else
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 for ((i, die) in states.withIndex()) {
-                    val active = die.state == DieState.READY || die.state == DieState.SELECTED
                     val color =
                         when (die.state) {
                             DieState.SELECTED -> Color(0xffffcf43)
@@ -373,7 +417,7 @@ private fun PlayPanel(tray: DiceTray, board: SpatialBoard, back: () -> Unit) {
                     Column(
                         Modifier.size(188.dp, 120.dp)
                             .background(color, RoundedCornerShape(22.dp))
-                            .clickable(enabled = active && c != null && c.promotion == null) {
+                            .clickable(enabled = c != null && c.promotion == null) {
                                 if (choice === c) onDie(i)
                             },
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -474,7 +518,10 @@ private fun BoardControls(board: SpatialBoard, game: @Composable () -> Unit) {
                     .bounded()
             )
         }
-    SideEffect { board.adjusting = editing }
+    SideEffect {
+        board.adjusting = editing
+        if (editing) board.preview(null)
+    }
     LaunchedEffect(view) { board.position(view) }
     fun update(next: BoardView) {
         view = next.bounded()

@@ -16,14 +16,41 @@ class SpatialBoard {
     internal var adjusting = false
 
     fun tap(entity: Entity?, position: Vector3) {
-        if (adjusting || entity != surface) return
+        val name = hit(entity, position) ?: return
+        android.util.Log.i("FortematePlay", "TAP|$name")
+        input?.invoke(name)
+    }
+
+    internal fun hit(entity: Entity?, position: Vector3): String? {
+        if (adjusting || entity != surface) return null
         // Convert SpatialView pixels to metres, then undo the board pose and scale.
         val space = converter.localSpatialCoordinateSpace
         val point = converter.convertPosition(position, ViewCoordinateSpace.Local, space)
         val local = root.convertPositionFrom(point, space.origin)
-        val name = boardSquare(local.x, local.z) ?: return
-        android.util.Log.i("FortematePlay", "TAP|$name")
-        input?.invoke(name)
+        return boardSquare(local.x, local.z)
+    }
+
+    private val cursor by lazy {
+        Entity().also { frame ->
+            val sky = paint(.18f, .76f, 1f)
+            for (sign in listOf(-1f, 1f)) {
+                frame.box(sky, .055f * sign, 0f, 0f, .009f, .005f, .118f)
+                frame.box(sky, 0f, 0f, .055f * sign, .118f, .005f, .009f)
+            }
+            root.addChild(frame)
+        }
+    }
+
+    private var pointed: String? = null
+
+    private var choosing = false
+
+    internal fun preview(name: String?) {
+        if (name != null && !choosing) return
+        if (name == pointed) return
+        pointed = name
+        if (name != null) cursor.move(cell(square(name), .010f))
+        cursor.enabled = name != null
     }
 
     private val hints = mutableListOf<Entity>()
@@ -34,6 +61,8 @@ class SpatialBoard {
     private val coral = paint(1f, .24f, .13f)
 
     fun hints(c: Choice?) {
+        preview(null)
+        choosing = c != null && c.promotion == null
         lifted?.let { tokens[it]?.second?.move(cell(it)) }
         lifted = null
         captures.forEach { it.enabled = false }
@@ -271,6 +300,7 @@ class SpatialBoard {
     }
 
     fun reset() {
+        preview(null)
         hints(null)
         sync(layout(START))
         marks.forEach { it.enabled = false }

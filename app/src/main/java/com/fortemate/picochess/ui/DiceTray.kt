@@ -59,7 +59,18 @@ class DiceTray {
         }
     }
 
+    private var displayed = emptyList<Die>()
+    private var pressed = -1
+
+    internal fun preview(entity: Entity?) {
+        val slot = if (input == null || entity == null) -1 else dice.indexOf(entity)
+        if (pressed == slot) return
+        pressed = slot
+        feedback(displayed)
+    }
+
     internal fun feedback(states: List<Die>) {
+        displayed = states
         bodies.forEachIndexed { i, body ->
             val color =
                 when (states.getOrNull(i)?.state) {
@@ -68,7 +79,7 @@ class DiceTray {
                     DieState.USED -> Color4(.13f, .17f, .21f, 1f)
                     else -> colors[i]
                 }
-            body.setBaseColor(color)
+            body.setBaseColor(if (i == pressed) Color4(.18f, .76f, 1f, 1f) else color)
         }
     }
 
@@ -105,6 +116,7 @@ class DiceTray {
             val die = root.place(cube, body, Vector3((i - 1) * .25f, lift - .0975f, .08f))
             die.collider(size)
             die.components.set(InteractableComponent())
+            die.components.set(HoverEffectComponent())
             dice.add(die)
             for ((face, pattern) in patterns.withIndex()) for (c in pattern) {
                 val k = c.digitToInt()
