@@ -1,0 +1,50 @@
+BEGIN|42
+settled=[1, 3, 4]
+ROLL|1|134
+1|0|134|a2a4,a1a2|rnbqkbnr/pppppppp/8/8/P7/8/RPPPPPPP/1NBQKBNR w Kkq a3 1 1 B|*
+settled=[5, 1, 2]
+ROLL|2|512
+2|1|512|b8a6,e7e5,d8h4|r1b1kbnr/pppp1ppp/n7/4p3/P6q/8/RPPPPPPP/1NBQKBNR b Kkq a3e6 1 1|*
+settled=[3, 4, 2]
+ROLL|3|342
+3|0|342|g1h3,a2a1|r1b1kbnr/pppp1ppp/n7/4p3/P6q/7N/1PPPPPPP/RNBQKB1R w Kkq e6 3 2 B|*
+settled=[1, 5, 2]
+ROLL|4|152
+4|1|152|c7c5,h4h3,g8f6|r1b1kb1r/pp1p1ppp/n4n2/2p1p3/P7/7q/1PPPPPPP/RNBQKB1R b Kkq c6 1 2|*
+settled=[1, 5, 1]
+ROLL|5|151
+5|0|151|c2c3,d1b3,g2h3|r1b1kb1r/pp1p1ppp/n4n2/2p1p3/P7/1QP4P/1P1PPP1P/RNB1KB1R w Kkq c6 0 3|*
+settled=[4, 1, 3]
+ROLL|6|413
+6|1|413|d7d5,a8b8,c8h3|1r2kb1r/pp3ppp/n4n2/2ppp3/P7/1QP4b/1P1PPP1P/RNB1KB1R b Kk d6 0 3|*
+settled=[4, 5, 4]
+ROLL|7|454
+7|0|454|b3d5,h1g1,g1g7|1r2kb1r/pp3pRp/n4n2/2pQp3/P7/2P4b/1P1PPP1P/RNB1KB2 w k - 0 4|*
+settled=[1, 4, 6]
+ROLL|8|146
+8|1|146|b7b5,b8b6,e8e7|5b1r/p3kpRp/nr3n2/1ppQp3/P7/2P4b/1P1PPP1P/RNB1KB2 b - - 2 4|*
+settled=[6, 2, 3]
+ROLL|9|623
+9|0|623|e1d1,b1a3,f1h3|5b1r/p3kpRp/nr3n2/1ppQp3/P7/N1P4B/1P1PPP1P/R1BK4 w - - 0 5|*
+settled=[4, 2, 2]
+ROLL|10|422
+10|1|422|f6d5,d5c3,b6d6|5b1r/p3kpRp/n2r4/1pp1p3/P7/N1n4B/1P1PPP1P/R1BK4 b - - 1 5|*
+settled=[6, 6, 1]
+ROLL|11|661
+11|0|661|a4b5,d1c2,c2c3|5b1r/p3kpRp/n2r4/1Pp1p3/8/N1K4B/1P1PPP1P/R1B5 w - - 0 6|*
+settled=[3, 3, 3]
+ROLL|12|333
+12|1|333|f8g7,g7h6,h6d2|7r/p3kp1p/n2r4/1Pp1p3/8/N1K4B/1P1bPP1P/R1B5 b - - 0 6|*
+settled=[3, 6, 2]
+ROLL|13|362
+13|0|362|c3d2,h3g2,a3b1|7r/p3kp1p/n2r4/1Pp1p3/8/8/1P1KPPBP/RNB5 w - - 2 7|*
+settled=[6, 2, 3]
+ROLL|14|623
+14|1|623|e7f6,a6b4|7r/p4p1p/3r1k2/1Pp1p3/1n6/8/1P1KPPBP/RNB5 b - - 4 7 b|*
+settled=[1, 1, 5]
+ROLL|15|115
+15|0|115|b5b6,b6a7|7r/P4p1p/3r1k2/2p1p3/1n6/8/1P1KPPBP/RNB5 w - - 0 8 Q|*
+settled=[1, 4, 2]
+ROLL|16|142
+16|1|142|d6d2|7r/P4p1p/5k2/2p1p3/1n6/8/1P1rPPBP/RNB5 b - - 0 8 pn|1
+DONE|42|16|1

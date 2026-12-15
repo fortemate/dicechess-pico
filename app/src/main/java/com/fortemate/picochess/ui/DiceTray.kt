@@ -1,0 +1,188 @@
+package com.fortemate.picochess.ui
+
+import com.pico.spatial.core.ecs.*
+import com.pico.spatial.core.ecs.resource.*
+import com.pico.spatial.core.ecs.simulation.*
+import com.pico.spatial.core.math.*
+import kotlin.math.*
+import kotlin.random.Random
+import kotlinx.coroutines.delay
+
+class DiceTray {
+    private val lift = -.398f
+    val root = Entity()
+    private val dice = mutableListOf<Entity>()
+    private val size = Vector3(.105f)
+    private val surface =
+        PhysicsMaterialResource(staticFriction = .64f, dynamicFriction = .47f, restitution = .32f)
+
+    private fun material(r: Float, g: Float, b: Float) =
+        PhysicallyBasedMaterial.create(BlendingMode.OPAQUE).apply {
+            setBaseColor(Color4(r, g, b, 1f))
+            setRoughness(.68f)
+        }
+
+    private fun Entity.place(mesh: MeshResource, mat: PhysicallyBasedMaterial, p: Vector3): Entity {
+        val child = Entity()
+        child.components.set(ModelComponent(mesh, mat))
+        child.components.get<TransformComponent>()!!.setPosition(p)
+        addChild(child)
+        return child
+    }
+
+    private fun Entity.collider(dim: Vector3) {
+        components.set(
+            CollisionComponent(
+                listOf(ShapeResource.createBox(dim)),
+                surface,
+                collisionResponseMode = CollisionResponseMode.COLLIDER_FULL,
+                collisionFilter = CollisionFilter.COLLISION_FILTER_DEFAULT,
+                collisionInfoDetailLevel = CollisionInfoDetailLevel.BRIEF
+            )
+        )
+    }
+
+    fun setup() {
+        val teal = material(.04f, .36f, .3f)
+        val wood = material(.045f, .17f, .19f)
+        fun slab(
+            x: Float,
+            y: Float,
+            z: Float,
+            w: Float,
+            h: Float,
+            d: Float,
+            mat: PhysicallyBasedMaterial
+        ) {
+            val dim = Vector3(w, h, d)
+            root
+                .place(MeshResource.createBox(dim, .009f), mat, Vector3(x, y + lift, z))
+                .collider(dim)
+        }
+        slab(0f, -.175f, 0f, 1.08f, .05f, .64f, teal)
+        for (sign in listOf(-1f, 1f)) {
+            slab(sign * .55f, -.11f, 0f, .025f, .17f, .69f, wood)
+            if (sign < 0) slab(0f, -.122f, -.332f, 1.08f, .145f, .025f, wood)
+            else slab(0f, -.145f, .332f, 1.08f, .099f, .025f, wood)
+        }
+        val cube = MeshResource.createBox(size, .009f)
+        val dot = MeshResource.createSphere(.008f)
+        val ink = material(.009f, .014f, .037f)
+        val colors =
+            listOf(material(.98f, .85f, .62f), material(.24f, .84f, .97f), material(1f, .42f, .17f))
+        val patterns = listOf("4", "08", "048", "0268", "02468", "023568")
+        for (i in 0..2) {
+            val die = root.place(cube, colors[i], Vector3((i - 1) * .25f, .12f + lift, 0f))
+            die.collider(size)
+            dice.add(die)
+            for ((face, pattern) in patterns.withIndex()) for (c in pattern) {
+                val k = c.digitToInt()
+                val a = (k % 3 - 1) * .028f
+                val b = (k / 3 - 1) * .028f
+                val r = .048f
+                val p =
+                    when (face + 1) {
+                        1 -> Vector3(a, r, b)
+                        2 -> Vector3(a, b, r)
+                        3 -> Vector3(r, b, a)
+                        4 -> Vector3(-r, b, a)
+                        5 -> Vector3(a, b, -r)
+                        else -> Vector3(a, -r, b)
+                    }
+                die.place(dot, ink, p)
+            }
+        }
+    }
+
+    private fun up(die: Entity): Int {
+        val q = die.components.get<TransformComponent>()!!.quaternion
+        val x = q.rotateVector(Vector3(1f, 0f, 0f)).y
+        val y = q.rotateVector(Vector3(0f, 1f, 0f)).y
+        val z = q.rotateVector(Vector3(0f, 0f, 1f)).y
+        return listOf(y, z, x, -x, -z, -y).indexOfFirst { it > .985f } + 1
+    }
+
+    // Uniform initial rotation. No face values are chosen here.
+    private fun orientation(): Quat {
+        val u = Random.nextFloat()
+        val a = Random.nextFloat() * 2 * PI.toFloat()
+        val b = Random.nextFloat() * 2 * PI.toFloat()
+        return Quat(sqrt(1 - u) * sin(a), sqrt(1 - u) * cos(a), sqrt(u) * sin(b), sqrt(u) * cos(b))
+    }
+
+    suspend fun roll(): List<Int>? {
+        check(dice.size == 3)
+        for (die in dice) {
+            die.components.remove(PhysicsVelocityComponent::class.java)
+            die.components.remove(RigidBodyComponent::class.java)
+        }
+        delay(65)
+        for ((i, die) in dice.withIndex()) {
+            val transform = die.components.get<TransformComponent>()!!
+            transform.setPosition(Vector3((i - 1) * .29f, .095f + lift, .11f))
+            transform.setQuaternion(orientation())
+        }
+        delay(160)
+        val heights = dice.map { it.components.get<TransformComponent>()!!.position.y - lift }
+        if (heights.any { it < .08f }) return null
+        android.util.Log.i("DiceLab", "launch=$heights")
+        fun spin() = (10 + Random.nextFloat() * 17) * (if (Random.nextBoolean()) 1 else -1)
+        for ((i, die) in dice.withIndex()) {
+            die.components.set(
+                RigidBodyComponent().apply {
+                    massProperties =
+                        MassProperties(
+                            mass = .06f,
+                            inertia = Vector3(.00011f),
+                            centerOfMass = Vector3.ZERO
+                        )
+                    rigidBodyMode = RigidBodyMode.DYNAMIC
+                    isAffectedByGravity = true
+                }
+            )
+            die.components.set(
+                PhysicsVelocityComponent(
+                    linearVelocity =
+                        Vector3((1 - i) * .37f, .45f, -.48f + Random.nextFloat() * .32f),
+                    angularVelocity = Vector3(spin(), spin(), spin())
+                )
+            )
+        }
+        // A face only counts after the die rests on the felt, away from a tilted edge.
+        delay(115)
+        val flight = dice.map { it.components.get<TransformComponent>()!!.position.y - lift }
+        android.util.Log.i("DiceLab", "flight=$flight")
+        delay(335)
+        var previous = emptyList<Pair<Int, Vector3>>()
+        var stable = 0
+        repeat(55) {
+            delay(80)
+            val sample =
+                dice.map { die ->
+                    val p = die.components.get<TransformComponent>()!!.position
+                    up(die) to Vector3(p.x, p.y, p.z)
+                }
+            val resting =
+                sample.indices.all { i ->
+                    val (face, p) = sample[i]
+                    val old = previous.getOrNull(i) ?: return@all false
+                    face != 0 &&
+                        kotlin.math.abs(p.x) < .49f &&
+                        kotlin.math.abs(p.z) < .27f &&
+                        face == old.first &&
+                        kotlin.math.abs(p.y - lift + .0975f) < .003f &&
+                        kotlin.math.abs(p.x - old.second.x) < .0006f &&
+                        kotlin.math.abs(p.z - old.second.z) < .0006f
+                }
+            stable = if (resting) stable + 1 else 0
+            previous = sample
+            if (stable >= 5) {
+                val faces = sample.map { it.first }
+                android.util.Log.i("DiceLab", "settled=$faces")
+                return faces
+            }
+        }
+        android.util.Log.w("DiceLab", "Unsettled: $previous")
+        return null
+    }
+}

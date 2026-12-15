@@ -1,0 +1,3 @@
+[submodule "upstream/dicechess-engine"]
+	path = upstream/dicechess-engine
+	url = https://github.com/fortemate/dicechess-engine.git
