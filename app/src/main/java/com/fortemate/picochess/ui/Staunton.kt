@@ -178,8 +178,24 @@ internal object Staunton {
             )
         )
 
-    private fun turn(rings: List<Ring>): Shape {
-        val sides = 32
+    // One convex target per piece, in the same local millimetres as the carving.
+    // Include the separate ornaments (cross, crown, muzzle) without filling the square.
+    fun target(kind: Char): Shape {
+        val foot = if (kind == 'P') 38 else 47
+        val top =
+            when (kind) {
+                'P' -> listOf(Ring(81, 26), Ring(103, 13))
+                'R' -> listOf(Ring(111, 41))
+                'B' -> listOf(Ring(110, 29), Ring(152, 12))
+                'N' -> listOf(Ring(94, 48, 4, 25), Ring(146, 18))
+                'Q' -> listOf(Ring(145, 38), Ring(159, 15))
+                'K' -> listOf(Ring(131, 35), Ring(168, 23), Ring(179, 11))
+                else -> error("Unknown piece $kind")
+            }
+        return turn(listOf(Ring(0, foot), Ring(16, foot)) + top, 16)
+    }
+
+    private fun turn(rings: List<Ring>, sides: Int = 32): Shape {
         val points = mutableListOf<Point>()
         val normals = mutableListOf<Point>()
         val indices = mutableListOf<Int>()

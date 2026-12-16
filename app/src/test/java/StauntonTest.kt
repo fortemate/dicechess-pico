@@ -6,6 +6,25 @@ import org.junit.Test
 
 class StauntonTest {
     @Test
+    fun targetsReachTheOrnamentsWithoutCoveringNeighbourSquares() {
+        val heights =
+            mapOf(
+                'P' to 101.5f,
+                'N' to 144.5f,
+                'R' to 109.5f,
+                'B' to 150f,
+                'Q' to 157f,
+                'K' to 177f
+            )
+        for ((kind, height) in heights) {
+            val points = Staunton.target(kind).vertices
+            assertEquals(0f, points.minOf { it.y }, 0f)
+            assertTrue("$kind top", points.maxOf { it.y } >= height)
+            assertTrue("$kind width", points.all { hypot(it.x, it.z) < CELL_PITCH * 500 })
+        }
+    }
+
+    @Test
     fun carvingsFitTheirCellsAndUseValidTriangles() {
         for (kind in "PNBRQKM") {
             val shape = if (kind == 'M') Staunton.muzzle() else Staunton.body(kind)

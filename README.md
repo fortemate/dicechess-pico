@@ -12,7 +12,7 @@ Read the [board coordinates](docs/coordinates.png) from White’s side. Files ru
 
 Open **How to play** for a two-page guide. Select **Play white**, then tap any die in the tray or press **Roll dice**. Each face corresponds to a piece, from 1 for a pawn through knight, bishop, rook and queen to 6 for a king. Tap a ready die in the tray or on the panel to highlight its playable pieces. You can also select a highlighted piece directly. It lifts, and the matching die turns gold. Mint dots show open destinations and coral circles show captures. Tap anywhere on the destination square to move or **Back** to clear the selection. The side panel offers the same choices.
 
-A blue outline marks the square being pressed. An unavailable square keeps the current selection and briefly shows its coordinates on the panel. Castling moves the king and rook together and uses both dice.
+Hover over a piece to highlight it. Tap the piece anywhere from its base to its top, or tap the exposed part of its square. A blue outline marks the square being pressed. An unavailable square keeps the current selection and briefly shows its coordinates on the panel. Castling moves the king and rook together and uses both dice.
 
 Dark dice are spent. Grey dice are blocked for now. Check them again after moving a piece, as a newly opened line can make another die playable.
 
@@ -42,7 +42,7 @@ For an existing checkout run `git submodule update --init` after switching revis
 
 - The [existing Dice Chess engine](https://github.com/fortemate/dicechess-engine) supplies the rules and bots. The engine module builds a pinned public revision and exposes a small Scala bridge to Kotlin.
 - The PICO client creates the board and pieces from geometry, simulates three dice in a tray and reads their upper faces once they settle. The bot seed controls tie breaking. Physics can produce a different game each run.
-- One interactive surface covers the board. The client transforms tap coordinates into board space before choosing a square. Thanks to the PICO developer community for suggesting this approach.
+- Each piece has a convex input target that follows its position. A shared surface under the pieces maps other taps into board coordinates. Thanks to the PICO developer community for suggesting this approach.
 
 The JVM tests replay recorded games and check move selection, castling, blocked rolls and board coordinates. They cannot validate headset ergonomics. Tested on the PICO 6.3.1 emulator on Apple silicon. Headset testing is pending.
 

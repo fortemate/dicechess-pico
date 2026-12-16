@@ -24,7 +24,13 @@ class SpatialBoard {
     }
 
     internal fun hit(entity: Entity?, position: Vector3): String? {
-        if (adjusting || entity != surface) return null
+        if (adjusting || entity == null) return null
+        if (entity != surface) {
+            // Resolve against the live layout, including captures and pooled pieces.
+            val owner = entity.getParent()
+            val i = tokens.entries.firstOrNull { it.value.second == owner }?.key ?: return null
+            return "${'a' + i % 8}${8 - i / 8}"
+        }
         val point =
             converter.convertPosition(
                 position,
@@ -232,9 +238,16 @@ class SpatialBoard {
         reset()
     }
 
+    private val targets = mutableMapOf<Char, ShapeResource>()
+
     private fun carving(key: Char) =
         meshes.getOrPut("classic-$key") {
-            val shape = if (key == 'M') Staunton.muzzle() else Staunton.body(key)
+            val shape =
+                when {
+                    key.isLowerCase() -> Staunton.target(key.uppercaseChar())
+                    key == 'M' -> Staunton.muzzle()
+                    else -> Staunton.body(key)
+                }
             MeshResource.createWithMeshModel(
                 MeshModel(
                     shape.vertices.map { Vector3(it.x * .001f, it.y * .001f, it.z * .001f) },
@@ -256,7 +269,15 @@ class SpatialBoard {
         root.addChild(p)
         p.components.get<TransformComponent>()!!.setScaleVector(pieceScale())
         with(p) {
-            part(carving(kind), body, 0f, 0f, 0f)
+            val target =
+                targets.getOrPut(kind) {
+                    ShapeResource.createConvexMesh(carving(kind.lowercaseChar()))
+                }
+            part(carving(kind), body, 0f, 0f, 0f).apply {
+                components.set(CollisionComponent(listOf(target), PhysicsMaterialResource()))
+                components.set(InteractableComponent())
+                components.set(HoverEffectComponent())
+            }
             disc(brass, .016f, if (kind == 'P') .032f else .0405f, .0035f)
             when (kind) {
                 'P' -> ball(body, .078f, .0235f)
