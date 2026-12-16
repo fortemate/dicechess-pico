@@ -38,7 +38,7 @@ class ReplayTest {
     @Test
     fun boundary() {
         assertEquals(1, play(43, 2).last().result)
-        assertThrows(IllegalStateException::class.java) { play(43, 1).toList() }
+        assertThrows(IllegalStateException::class.java) { play(43, 1).forEach {} }
     }
 
     @Test

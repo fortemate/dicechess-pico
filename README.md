@@ -26,7 +26,7 @@ Adjust size (80–115%), distance (15 cm closer to 10 cm farther than the origin
 
 ## Build from source
 
-Use JDK 17, Git and Android SDK 35. Set ANDROID_HOME to your SDK directory and start an arm64 PICO emulator. Review the [PICO SDK terms](https://developer.picoxr.com/document/distribute/sdk-license-terms/) before resolving the SDK dependencies. Gradle downloads the dependencies on the first build.
+Use JDK 17, Git, Android SDK Platform 35 and Android SDK Build-Tools 36.0.0. Set ANDROID_HOME to your SDK directory and start an arm64 PICO emulator. Review the [PICO SDK terms](https://developer.picoxr.com/document/distribute/sdk-license-terms/) before resolving the SDK dependencies. Gradle downloads the dependencies on the first build.
 
 ```sh
 git clone --recurse-submodules https://github.com/fortemate/dicechess-pico.git
