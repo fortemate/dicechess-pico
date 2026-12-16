@@ -36,6 +36,6 @@ internal data class BoardView(val size: Int, val distance: Int, val tilt: Int) {
             val lift = .38f * max(0f, near - .225f)
             val target = radius * sin(radians) + max(-.145f - .119f * sin(radians), -.242f + lift)
             // The emulator clips the far file labels above the volume.
-            return min(target, 1.02f - (radius + .125f * scale) * sin(radians))
+            return min(target, 1.02f - radius * sin(radians))
         }
 }

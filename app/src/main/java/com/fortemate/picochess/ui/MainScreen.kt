@@ -19,6 +19,7 @@ import com.pico.spatial.ui.design.Button
 import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.foundation.content.SpatialView
 import com.pico.spatial.ui.foundation.gesture.TargetEntity
+import com.pico.spatial.ui.foundation.gesture.detectSpatialPointerEvent
 import com.pico.spatial.ui.foundation.gesture.detectSpatialTapGesture
 import kotlinx.coroutines.*
 
@@ -38,6 +39,7 @@ private fun MatchPanel(tray: DiceTray, board: SpatialBoard, back: () -> Unit) {
     var history by remember(seed) { mutableStateOf(listOf<Turn>()) }
     var failure by remember(seed) { mutableStateOf("") }
     var rolling by remember(seed) { mutableStateOf(false) }
+    DisposableEffect(tray) { onDispose { tray.feedback(emptyList()) } }
     LaunchedEffect(seed) {
         try {
             board.reset()
@@ -61,6 +63,11 @@ private fun MatchPanel(tray: DiceTray, board: SpatialBoard, back: () -> Unit) {
                 val previous = history
                 for ((i, frame) in next.frames.withIndex()) {
                     if (i > 0) board.show(frame, next.moves[i - 1])
+                    tray.feedback(
+                        withContext(Dispatchers.Default) {
+                            next.copy(position = frame).feedback(nextMove = next.moves.getOrNull(i))
+                        }
+                    )
                     history =
                         previous +
                             next.copy(
@@ -113,7 +120,7 @@ private fun MatchPanel(tray: DiceTray, board: SpatialBoard, back: () -> Unit) {
                 for ((slot, d) in (if (rolling) listOf(0, 0, 0) else t.dice).withIndex()) Box(
                     Modifier.size(100.dp)
                         .background(
-                            listOf(ivory, Color(0xff60d5ef), Color(0xffff9258))[slot],
+                            listOf(ivory, Color(0xffcee6d3), Color(0xffffba8c))[slot],
                             RoundedCornerShape(20.dp)
                         ),
                     contentAlignment = Alignment.Center
@@ -172,16 +179,38 @@ fun MainScreen() {
     val context = LocalContext.current
     SpatialView(
         modifier =
-            Modifier.size(3200.dp, 2700.dp).pointerInput(board) {
-                detectSpatialTapGesture(context = context, targetedToEntity = TargetEntity.any()) {
-                    v ->
-                    board.tap(v.targetEntity, Vector3(v.position.x, v.position.y, v.position.z))
+            Modifier.size(3200.dp, 2700.dp)
+                .pointerInput(board) {
+                    detectSpatialTapGesture(
+                        context = context,
+                        targetedToEntity = TargetEntity.any()
+                    ) { v ->
+                        if (!board.adjusting) tray.tap(v.targetEntity)
+                        board.tap(v.targetEntity, Vector3(v.position.x, v.position.y, v.position.z))
+                    }
                 }
-            },
+                // Observe the press before the tap detector consumes it. Only a
+                // completed SDK tap above can ever commit a move.
+                .pointerInput(board) {
+                    try {
+                        detectSpatialPointerEvent(context, TargetEntity.any()) { events ->
+                            val e = events.singleOrNull()?.takeIf { it.pressed && !board.adjusting }
+                            val target = e?.targetedEntity
+                            board.preview(
+                                if (e == null) null else board.hit(target, Vector3(e.x, e.y, e.z))
+                            )
+                            tray.preview(target)
+                            false
+                        }
+                    } finally {
+                        board.preview(null)
+                        tray.preview(null)
+                    }
+                },
         initial = { content, attachments ->
             content.addEntity(tray.root)
             tray.setup()
-            content.addEntity(board.root)
+            content.addEntity(board.origin)
             board.setup(content)
             ready = true
             attachments.entity("match")?.let {
@@ -206,25 +235,76 @@ private fun PlayPanel(tray: DiceTray, board: SpatialBoard, back: () -> Unit) {
     var hint by remember { mutableStateOf("Your turn") }
     var choice by remember { mutableStateOf<Choice?>(null) }
     var pending by remember { mutableStateOf<CompletableDeferred<String>?>(null) }
-    var remaining by remember { mutableStateOf(listOf<Int>()) }
+    var rollGate by remember { mutableStateOf<CompletableDeferred<Unit>?>(null) }
+    var states by remember { mutableStateOf(listOf<Die>()) }
     var page by remember { mutableStateOf(0) }
     var over by remember { mutableStateOf(false) }
+    var confirmExit by remember { mutableStateOf(false) }
+    LaunchedEffect(confirmExit) {
+        if (confirmExit) {
+            delay(7000)
+            confirmExit = false
+        }
+    }
+    var notice by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(notice) {
+        if (notice != null) {
+            delay(1400)
+            notice = null
+        }
+    }
+    fun display(value: List<Die>) {
+        notice = null
+        states = value
+        tray.feedback(value)
+    }
+    fun update(next: Choice, slot: Int? = null) {
+        choice = next
+        page = 0
+        board.hints(next)
+        display(turn.feedback(next, previous = states, preferred = slot))
+    }
+    fun onDie(slot: Int) {
+        confirmExit = false
+        rollGate?.let {
+            it.complete(Unit)
+            return
+        }
+        val c = choice ?: return
+        val die = states.getOrNull(slot) ?: return
+        if (c.promotion != null) return
+        Log.i("FortematePlay", "CHIP|$slot|${die.face}|${die.state}")
+        when (die.state) {
+            DieState.READY -> update(c.filterBy(die.face, turn.position), slot)
+            DieState.BLOCKED -> notice = "${die.name} blocked"
+            DieState.USED -> notice = "${die.name} used"
+            DieState.SELECTED -> notice = null
+        }
+    }
     fun select(s: String) {
+        confirmExit = false
         val old = choice ?: return
         val (next, move) = old.pick(s)
+        notice = null
         if (move != null) {
+            Log.i("FortematePlay", "MOVE|$move")
             choice = null
             board.hints(null)
             pending?.complete(move)
-        } else {
-            choice = next
-            page = 0
-            board.hints(next)
+        } else if (next !== old) {
+            update(next)
+        } else if (old.from != s && old.promotion == null) {
+            notice = "$s unavailable"
+            Log.i("FortematePlay", "UNAVAILABLE|$s")
         }
     }
     DisposableEffect(board) {
+        tray.input = { onDie(it) }
         board.input = { select(it) }
         onDispose {
+            tray.preview(null)
+            tray.input = null
+            tray.feedback(emptyList())
             board.input = null
             board.hints(null)
         }
@@ -234,13 +314,14 @@ private fun PlayPanel(tray: DiceTray, board: SpatialBoard, back: () -> Unit) {
             board.reset()
             val game = withContext(Dispatchers.Default) { PlayerGame(42) }
             for (n in 1..300) {
-                remaining = emptyList()
+                states = emptyList()
                 if (n % 2 == 1) {
                     hint = "Your turn"
-                    val gate = CompletableDeferred<String>()
-                    pending = gate
+                    tray.feedback(emptyList())
+                    val gate = CompletableDeferred<Unit>()
+                    rollGate = gate
                     gate.await()
-                    pending = null
+                    rollGate = null
                 }
                 hint = if (n % 2 == 1) "Rolling…" else "Black rolls"
                 var faces: List<Int>? = null
@@ -254,20 +335,21 @@ private fun PlayPanel(tray: DiceTray, board: SpatialBoard, back: () -> Unit) {
                 if (t.side == 1) {
                     hint = "Black moves"
                     for ((j, move) in t.moves.withIndex()) {
+                        val frame = turn
+                        display(
+                            withContext(Dispatchers.Default) { frame.feedback(nextMove = move) }
+                        )
+                        delay(180)
                         board.show(t.frames[j + 1], move)
                         turn = t.copy(position = t.frames[j + 1], moves = t.moves.take(j + 1))
-                        delay(200)
                     }
                 } else {
                     while (true) {
                         val legal = withContext(Dispatchers.Default) { game.legal() }
                         if (legal.isEmpty()) break
-                        remaining = withContext(Dispatchers.Default) { game.remaining() }
                         val gate = CompletableDeferred<String>()
                         pending = gate
-                        page = 0
-                        choice = Choice(legal)
-                        board.hints(choice)
+                        update(Choice(legal))
                         hint = "Choose a piece"
                         Log.i(
                             "FortematePlay",
@@ -278,11 +360,13 @@ private fun PlayPanel(tray: DiceTray, board: SpatialBoard, back: () -> Unit) {
                         hint = "Moving…"
                         val before = t.position
                         t = withContext(Dispatchers.Default) { game.choose(before, move) }
+                        display(turn.feedback(Choice(legal), nextMove = move, previous = states))
                         board.show(t.position, move)
                         turn = t
                     }
                 }
                 turn = t
+                display(t.feedback(previous = states))
                 Log.i("FortematePlay", t.trace())
                 if (t.result != null) {
                     hint =
@@ -318,23 +402,55 @@ private fun PlayPanel(tray: DiceTray, board: SpatialBoard, back: () -> Unit) {
         label("You  ·  White     /     Aggressive", 34, ivory)
         label(
             when {
+                notice != null -> notice.orEmpty()
                 c?.promotion != null -> "Promote"
                 c?.from != null -> "Move " + c.from + " to"
+                c?.filterFace != null -> "Pick a piece"
                 else -> hint
             },
-            49,
-            mint
+            if (notice == null) 49 else 42,
+            if (notice == null) mint else amber
         )
-        val names = listOf("", "Pawn", "Knight", "Bishop", "Rook", "Queen", "King")
-        val shown =
-            if (c != null) remaining
-            else if (hint == "Rolling…" || hint == "Black rolls" || hint == "Your turn") emptyList()
-            else turn.dice
-        label(
-            if (shown.isEmpty()) "Three dice per turn" else shown.joinToString("  ") { names[it] },
-            34,
-            amber
-        )
+        if (states.isEmpty())
+            label(
+                if (rollGate != null) "Tap a die or Roll dice" else "Three dice per turn",
+                34,
+                amber
+            )
+        else
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                for ((i, die) in states.withIndex()) {
+                    val color =
+                        when (die.state) {
+                            DieState.SELECTED -> Color(0xffffcf43)
+                            DieState.READY -> listOf(ivory, Color(0xffcee6d3), Color(0xffffba8c))[i]
+                            DieState.BLOCKED -> Color(0xffafbdc7)
+                            DieState.USED -> Color(0xff344651)
+                        }
+                    val text = if (die.state == DieState.USED) ivory else ink
+                    Column(
+                        Modifier.size(188.dp, 120.dp)
+                            .background(color, RoundedCornerShape(22.dp))
+                            .clickable(enabled = c != null && c.promotion == null) {
+                                if (choice === c) onDie(i)
+                            },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        label("${die.face} ${die.name}", 32, text)
+                        label(
+                            when (die.state) {
+                                DieState.READY -> "Ready"
+                                DieState.SELECTED -> "Selected"
+                                DieState.BLOCKED -> "Blocked"
+                                DieState.USED -> "Used"
+                            },
+                            28,
+                            text
+                        )
+                    }
+                }
+            }
         Column(Modifier.height(320.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (c != null) {
                 for (row in c.options.drop(page * 8).take(8).chunked(4)) {
@@ -348,22 +464,84 @@ private fun PlayPanel(tray: DiceTray, board: SpatialBoard, back: () -> Unit) {
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (c.from != null) Option("Back", 225) { if (choice === c) select("Back") }
+                    if (c.from != null || c.filterFace != null)
+                        Option("Back", 225) { if (choice === c) select("Back") }
                     if (c.options.size > 8)
                         Option("More", 225) { page = (page + 1) % ((c.options.size + 7) / 8) }
                 }
-            } else if (pending != null) {
-                val gate = pending
-                Option("Roll dice") { gate?.complete("roll") }
+            } else if (rollGate != null) {
+                val gate = rollGate
+                Option("Roll dice") {
+                    confirmExit = false
+                    gate?.complete(Unit)
+                }
             } else if (over) Option("Main menu") { back() }
         }
         label(
-            if (turn.index == 0) "Roll to begin"
+            if (confirmExit && !over) "Leave this game?"
+            else if (turn.index == 0) "Roll to begin"
             else "Turn " + turn.index + "    " + turn.moves.joinToString("   "),
             34,
             ivory
         )
-        if (!over) Option("Exit game", 320) { back() }
+        // The old exit target becomes Keep playing, so a repeated tap is safe.
+        if (!over) {
+            if (confirmExit) {
+                Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    Option("Keep playing", 320) { confirmExit = false }
+                    Option("Leave", 236) {
+                        if (confirmExit) {
+                            Log.i("FortematePlay", "EXIT|confirmed")
+                            back()
+                        }
+                    }
+                }
+            } else
+                Option("Exit game", 320) {
+                    Log.i("FortematePlay", "EXIT|requested")
+                    confirmExit = true
+                }
+        }
+    }
+}
+
+@Composable
+private fun RulesPanel(back: () -> Unit) {
+    var page by remember { mutableStateOf(0) }
+    Column(
+        Modifier.background(ink, RoundedCornerShape(54.dp)).padding(46.dp).size(590.dp, 1050.dp),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        label("HOW TO PLAY       ${page + 1} / 2", 32, mint)
+        if (page == 0) {
+            label("Capture the king", 54)
+            label("Tap a die to roll all three. Each die lets you move a matching piece.", 36)
+            label("1  Pawn           4  Rook", 39, amber)
+            label("2  Knight         5  Queen", 39, amber)
+            label("3  Bishop         6  King", 39, amber)
+            label("Tap a piece, then a mint circle to move or a coral circle to capture.", 36)
+            label("Tap Back to change your choice.", 34, mint)
+        } else {
+            label("Order matters", 54)
+            label(
+                "Use as many dice as possible. The board highlights choices that let you do this.",
+                36
+            )
+            label("Try a pawn first", 40, amber)
+            label(
+                "Moving d2 to d4 can open the way for your queen on d1. A grey die can become playable.",
+                36
+            )
+            label(
+                "You can move a piece twice with two matching dice. Castling uses 6 and 4 together.",
+                35
+            )
+            label("Taking the king wins immediately.", 34, mint)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Option("Main menu", 288) { back() }
+            Option(if (page == 0) "Next" else "Previous", 284) { page = 1 - page }
+        }
     }
 }
 
@@ -372,6 +550,7 @@ private fun Modes(tray: DiceTray, board: SpatialBoard) {
     var mode by remember { mutableStateOf("menu") }
     when (mode) {
         "player" -> PlayPanel(tray, board) { mode = "menu" }
+        "rules" -> RulesPanel { mode = "menu" }
         "auto" -> MatchPanel(tray, board) { mode = "menu" }
         else -> {
             LaunchedEffect(Unit) { board.reset() }
@@ -386,7 +565,7 @@ private fun Modes(tray: DiceTray, board: SpatialBoard) {
                 label("Roll three dice. Move the matching pieces. Capture the king.", 37)
                 Option("Play white") { mode = "player" }
                 Option("Watch bots") { mode = "auto" }
-                label("Greedy   /   Aggressive", 34, amber)
+                Option("How to play") { mode = "rules" }
             }
         }
     }
@@ -415,7 +594,10 @@ private fun BoardControls(board: SpatialBoard, game: @Composable () -> Unit) {
                     .bounded()
             )
         }
-    SideEffect { board.adjusting = editing }
+    SideEffect {
+        board.adjusting = editing
+        if (editing) board.preview(null)
+    }
     LaunchedEffect(view) { board.position(view) }
     fun update(next: BoardView) {
         view = next.bounded()

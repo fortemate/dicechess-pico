@@ -14,36 +14,48 @@ internal enum class BoardEdge(val labels: String) {
     FILES("abcdefgh"),
     RANKS("87654321");
 
-    // One texture per axis, shared by opposite edges. No extra tap targets.
-    fun texture(): Bitmap {
-        val step = 128
-        val length = 8 * step
-        val width = (step * FRAME_WIDTH / CELL_PITCH).toInt()
-        val horizontal = this == FILES
-        val image =
-            Bitmap.createBitmap(
-                if (horizontal) length else width,
-                if (horizontal) width else length,
-                Bitmap.Config.ARGB_8888
-            )
-        val canvas = Canvas(image)
-        canvas.drawColor(0xff172c3c.toInt())
-        // PICO maps the box top with both texture axes reversed.
-        canvas.rotate(180f, image.width / 2f, image.height / 2f)
-        val paint =
-            Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                typeface = Typeface.DEFAULT_BOLD
-                textSize = width * .81f
-                textAlign = Paint.Align.CENTER
-                color = 0xffffdf9b.toInt()
-            }
+    fun draw(canvas: Canvas, step: Float, edge: Float, paint: Paint) {
         val baseline = -(paint.ascent() + paint.descent()) / 2
         labels.forEachIndexed { index, label ->
-            val center = (index + .5f) * step
-            val x = if (horizontal) center else width / 2f
-            val y = if (horizontal) width / 2f else center
+            val center = (index - 3.5f) * step
+            val x = if (this == FILES) center else edge
+            val y = if (this == FILES) edge else center
             canvas.drawText(label.toString(), x, y + baseline, paint)
         }
-        return image
     }
+}
+
+/** All inlays share the playing surface. All four borders have equal width. */
+internal fun classicTop(): Bitmap {
+    val squares = ClassicMaterials.squares()
+    val scale = squares.width / PLAY_SIDE
+    val width = (FRAME_SIDE * scale).toInt()
+    val image = Bitmap.createBitmap(width, width, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(image)
+    canvas.drawBitmap(ClassicMaterials.wood(0xff60311e.toInt(), 8, 1f, width, width), 0f, 0f, null)
+    // The box top reverses both axes. Centre the drawing on the 64 playable squares.
+    canvas.rotate(180f, width / 2f, width / 2f)
+    canvas.translate(width / 2f, width / 2f)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xffd69a58.toInt() }
+    val half = squares.width / 2f
+    val border = half + scale * .003f
+    canvas.drawRect(-border, -border, border, border, paint)
+    canvas.drawBitmap(squares, -half, -half, null)
+    val offset = half + FRAME_WIDTH * scale / 2
+    val edges = listOf(-offset, offset)
+    for (x in edges) for (y in edges) {
+        canvas.save()
+        canvas.translate(x, y)
+        canvas.rotate(45f)
+        val r = .011f * scale
+        canvas.drawRect(-r, -r, r, r, paint)
+        canvas.restore()
+    }
+    paint.typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+    paint.textSize = FRAME_WIDTH * scale * .75f
+    paint.textAlign = Paint.Align.CENTER
+    paint.color = 0xffffe0a4.toInt()
+    for (y in edges) BoardEdge.FILES.draw(canvas, CELL_PITCH * scale, y, paint)
+    for (x in edges) BoardEdge.RANKS.draw(canvas, CELL_PITCH * scale, x, paint)
+    return image
 }

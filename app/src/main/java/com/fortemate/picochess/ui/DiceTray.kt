@@ -42,9 +42,50 @@ class DiceTray {
         )
     }
 
+    var input: ((Int) -> Unit)? = null
+    private val colors =
+        listOf(
+            Color4(.98f, .85f, .62f, 1f),
+            Color4(.82f, .91f, .82f, 1f),
+            Color4(1f, .73f, .55f, 1f)
+        )
+    private val bodies = mutableListOf<PhysicallyBasedMaterial>()
+
+    fun tap(entity: Entity?) {
+        val slot = dice.indexOf(entity)
+        if (slot >= 0) {
+            android.util.Log.i("FortematePlay", "DIE|$slot")
+            input?.invoke(slot)
+        }
+    }
+
+    private var displayed = emptyList<Die>()
+    private var pressed = -1
+
+    internal fun preview(entity: Entity?) {
+        val slot = if (input == null || entity == null) -1 else dice.indexOf(entity)
+        if (pressed == slot) return
+        pressed = slot
+        feedback(displayed)
+    }
+
+    internal fun feedback(states: List<Die>) {
+        displayed = states
+        bodies.forEachIndexed { i, body ->
+            val color =
+                when (states.getOrNull(i)?.state) {
+                    DieState.SELECTED -> Color4(1f, .72f, .04f, 1f)
+                    DieState.BLOCKED -> Color4(.51f, .57f, .62f, 1f)
+                    DieState.USED -> Color4(.13f, .17f, .21f, 1f)
+                    else -> colors[i]
+                }
+            body.setBaseColor(if (i == pressed) Color4(.18f, .76f, 1f, 1f) else color)
+        }
+    }
+
     fun setup() {
-        val teal = material(.04f, .36f, .3f)
-        val wood = material(.045f, .17f, .19f)
+        val teal = ClassicMaterials.surface(ClassicMaterials.felt(), .97f)
+        val wood = ClassicMaterials.surface(ClassicMaterials.wood(0xff743d24.toInt(), 9))
         fun slab(
             x: Float,
             y: Float,
@@ -65,15 +106,23 @@ class DiceTray {
             if (sign < 0) slab(0f, -.122f, -.332f, 1.08f, .145f, .025f, wood)
             else slab(0f, -.145f, .332f, 1.08f, .099f, .025f, wood)
         }
-        val cube = MeshResource.createBox(size, .009f)
+        // The narrow brass inlays are decorative and never enter the physics world.
+        val brass = material(.86f, .57f, .24f)
+        val strip = MeshResource.createBox(Vector3(1.055f, .004f, .003f), .001f)
+        for (y in listOf(-.117f, -.176f)) root.place(strip, brass, Vector3(0f, lift + y, .345f))
+        val cap = MeshResource.createBox(Vector3(.026f, .004f, .677f), .002f)
+        for (sign in listOf(-1f, 1f)) root.place(cap, brass, Vector3(sign * .55f, lift - .025f, 0f))
+        val cube = MeshResource.createBox(size, .011f)
         val dot = MeshResource.createSphere(.008f)
-        val ink = material(.009f, .014f, .037f)
-        val colors =
-            listOf(material(.98f, .85f, .62f), material(.24f, .84f, .97f), material(1f, .42f, .17f))
+        val ink = material(.058f, .022f, .013f)
         val patterns = listOf("4", "08", "048", "0268", "02468", "023568")
         for (i in 0..2) {
-            val die = root.place(cube, colors[i], Vector3((i - 1) * .25f, lift - .0975f, .08f))
+            val body = material(1f, 1f, 1f).apply { setBaseColor(colors[i]) }
+            bodies.add(body)
+            val die = root.place(cube, body, Vector3((i - 1) * .25f, lift - .0975f, .08f))
             die.collider(size)
+            die.components.set(InteractableComponent())
+            die.components.set(HoverEffectComponent())
             dice.add(die)
             for ((face, pattern) in patterns.withIndex()) for (c in pattern) {
                 val k = c.digitToInt()
@@ -112,6 +161,7 @@ class DiceTray {
 
     suspend fun roll(): List<Int>? {
         check(dice.size == 3)
+        feedback(emptyList())
         for (die in dice) {
             die.components.remove(PhysicsVelocityComponent::class.java)
             die.components.remove(RigidBodyComponent::class.java)
