@@ -31,7 +31,7 @@ Use JDK 17, Git, Android SDK Platform 35 and Android SDK Build-Tools 36.0.0. Set
 ```sh
 git clone --recurse-submodules https://github.com/fortemate/dicechess-pico.git
 cd dicechess-pico
-./gradlew :app:spotlessCheck :app:testDebugUnitTest :app:assembleDebug
+./gradlew :app:spotlessCheck :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -n com.fortemate.dicechess.pico/com.fortemate.picochess.platform.LaunchActivity
 ```

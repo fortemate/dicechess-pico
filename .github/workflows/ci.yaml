@@ -27,5 +27,5 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: gradle
-      - name: Check formatting, run JVM tests and build debug APK
-        run: ./gradlew --no-daemon :app:spotlessCheck :app:testDebugUnitTest :app:assembleDebug
+      - name: Check formatting, run JVM tests and build debug and release APKs
+        run: ./gradlew --no-daemon :app:spotlessCheck :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease
