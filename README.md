@@ -2,9 +2,9 @@
 
 Roll three dice, move the matching pieces and capture the king. A pawn can open a line for a queen **on the same turn**. The order of the moves matters.
 
-This is Fortemate’s Kotlin prototype for the PICO Space Program. You can play White against a bot or watch two bots play. The screenshot shows the emulator after d2–d4.
+This is Fortemate’s Kotlin prototype for the PICO Space Program. You can play White against a bot or watch two bots play. The classic set pairs maple and walnut squares with original turned pieces and a felt dice tray.
 
-![A tilted chessboard with a dice tray and the remaining rook and queen choices](docs/prototype.png)
+![White knight selected on b1, with moves to a3 and c3 and a capture on d2](docs/classic.png)
 
 ## Play
 

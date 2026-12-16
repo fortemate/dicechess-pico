@@ -120,7 +120,7 @@ private fun MatchPanel(tray: DiceTray, board: SpatialBoard, back: () -> Unit) {
                 for ((slot, d) in (if (rolling) listOf(0, 0, 0) else t.dice).withIndex()) Box(
                     Modifier.size(100.dp)
                         .background(
-                            listOf(ivory, Color(0xff60d5ef), Color(0xffff9258))[slot],
+                            listOf(ivory, Color(0xffcee6d3), Color(0xffffba8c))[slot],
                             RoundedCornerShape(20.dp)
                         ),
                     contentAlignment = Alignment.Center
@@ -423,7 +423,7 @@ private fun PlayPanel(tray: DiceTray, board: SpatialBoard, back: () -> Unit) {
                     val color =
                         when (die.state) {
                             DieState.SELECTED -> Color(0xffffcf43)
-                            DieState.READY -> listOf(ivory, Color(0xff60d5ef), Color(0xffff9258))[i]
+                            DieState.READY -> listOf(ivory, Color(0xffcee6d3), Color(0xffffba8c))[i]
                             DieState.BLOCKED -> Color(0xffafbdc7)
                             DieState.USED -> Color(0xff344651)
                         }

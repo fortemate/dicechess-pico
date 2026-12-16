@@ -46,8 +46,8 @@ class DiceTray {
     private val colors =
         listOf(
             Color4(.98f, .85f, .62f, 1f),
-            Color4(.24f, .84f, .97f, 1f),
-            Color4(1f, .42f, .17f, 1f)
+            Color4(.82f, .91f, .82f, 1f),
+            Color4(1f, .73f, .55f, 1f)
         )
     private val bodies = mutableListOf<PhysicallyBasedMaterial>()
 
@@ -84,8 +84,8 @@ class DiceTray {
     }
 
     fun setup() {
-        val teal = material(.04f, .36f, .3f)
-        val wood = material(.045f, .17f, .19f)
+        val teal = ClassicMaterials.surface(ClassicMaterials.felt(), .97f)
+        val wood = ClassicMaterials.surface(ClassicMaterials.wood(0xff743d24.toInt(), 9))
         fun slab(
             x: Float,
             y: Float,
@@ -106,9 +106,15 @@ class DiceTray {
             if (sign < 0) slab(0f, -.122f, -.332f, 1.08f, .145f, .025f, wood)
             else slab(0f, -.145f, .332f, 1.08f, .099f, .025f, wood)
         }
-        val cube = MeshResource.createBox(size, .009f)
+        // The narrow brass inlays are decorative and never enter the physics world.
+        val brass = material(.86f, .57f, .24f)
+        val strip = MeshResource.createBox(Vector3(1.055f, .004f, .003f), .001f)
+        for (y in listOf(-.117f, -.176f)) root.place(strip, brass, Vector3(0f, lift + y, .345f))
+        val cap = MeshResource.createBox(Vector3(.026f, .004f, .677f), .002f)
+        for (sign in listOf(-1f, 1f)) root.place(cap, brass, Vector3(sign * .55f, lift - .025f, 0f))
+        val cube = MeshResource.createBox(size, .011f)
         val dot = MeshResource.createSphere(.008f)
-        val ink = material(.009f, .014f, .037f)
+        val ink = material(.058f, .022f, .013f)
         val patterns = listOf("4", "08", "048", "0268", "02468", "023568")
         for (i in 0..2) {
             val body = material(1f, 1f, 1f).apply { setBaseColor(colors[i]) }
