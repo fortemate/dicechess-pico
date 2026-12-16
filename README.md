@@ -26,7 +26,7 @@ Adjust size (80–115%), distance (15 cm closer to 10 cm farther than the origin
 
 ## Build from source
 
-Use JDK 17, Git, Android SDK Platform 35 and Android SDK Build-Tools 36.0.0. Set ANDROID_HOME to your SDK directory and start an arm64 PICO emulator. Review the [PICO SDK terms](https://developer.picoxr.com/document/distribute/sdk-license-terms/) before resolving the SDK dependencies. Gradle downloads the dependencies on the first build.
+Use JDK 17, Git, Android SDK Platform 37.1 and Android SDK Build-Tools 37.0.0. Set ANDROID_HOME to your SDK directory and start an arm64 PICO emulator. Review the [PICO SDK terms](https://developer.picoxr.com/document/distribute/sdk-license-terms/) before resolving the SDK dependencies. Gradle downloads the dependencies on the first build.
 
 ```sh
 git clone --recurse-submodules https://github.com/fortemate/dicechess-pico.git
@@ -42,7 +42,9 @@ For an existing checkout run `git submodule update --init` after switching revis
 
 Android CI builds both debug and minified release APKs. CodeQL checks GitHub Actions and traces Kotlin compilation with the engine submodule initialized. A buildless Java scan cannot check the Kotlin app. Keep the Kotlin compiler within the [CodeQL extractor's supported range](https://codeql.github.com/docs/codeql-overview/supported-languages-and-frameworks/) when updating the [Gradle and AGP versions](https://kotlinlang.org/docs/gradle-configure-project.html).
 
-After changing the toolchain, run a bot match in the PICO emulator. Compare the three settled faces with each logged roll and replay the trace against the engine.
+After changing the toolchain, run a bot match in both debug and a locally signed, minified release build in the PICO emulator. Launching the menu alone does not initialize the Scala engine. R8 must preserve Scala 3 lazy backing fields looked up by name. With Spatial SDK 6.3.4, Lifecycle ViewModel Compose 2.11.x crashes on first composition because the spatial host lacks `LocalHostDefaultProvider`. Recheck this constraint when upgrading PICO.
+
+Compare the three settled faces with each logged roll and replay the trace against the engine.
 
 ## What runs where
 
