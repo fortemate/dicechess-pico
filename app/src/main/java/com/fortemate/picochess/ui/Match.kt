@@ -48,13 +48,14 @@ class Match(seed: Long, private val limit: Int = 300) {
                 )
                 .toList()
         check(moves.size <= 3)
+        var rolled = Engine.beginTurn(state)
         val frames = mutableListOf(state)
         for (move in moves) {
-            check(move in Engine.legalNextMoves(state))
-            state = Engine.applyMicroMove(state, move)
+            rolled = rolled.advance(move)
+            state = rolled.position()
             frames.add(state)
         }
-        check(Engine.legalNextMoves(state).isEmpty())
+        check(rolled.legalMoves().isEmpty())
         val done = Engine.isGameOver(state)
         val turn =
             Turn(
