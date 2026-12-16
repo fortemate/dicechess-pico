@@ -62,6 +62,7 @@ class SpatialBoard {
     private val glow = paint(.16f, .89f, .72f)
 
     private var lifted: Int? = null
+    private val destinations = mutableListOf<Entity>()
     private val captures = mutableListOf<Entity>()
     private val coral = paint(1f, .24f, .13f)
 
@@ -70,6 +71,7 @@ class SpatialBoard {
         choosing = c != null && c.promotion == null
         lifted?.let { tokens[it]?.second?.move(cell(it)) }
         lifted = null
+        destinations.forEach { it.enabled = false }
         captures.forEach { it.enabled = false }
         marks.forEach { it.enabled = false }
         hints.forEach { it.enabled = false }
@@ -91,9 +93,17 @@ class SpatialBoard {
                     (dest in tokens ||
                         (tokens[square(c.from)]?.first?.uppercaseChar() == 'P' &&
                             c.from[0] != s[0]))
-            val pool = if (capture) captures else hints
+            val pool =
+                when {
+                    capture -> captures
+                    c.from == null -> hints
+                    else -> destinations
+                }
             val i = if (capture) hits++ else normal++
-            if (i == pool.size) pool.add(root.disc(if (capture) coral else glow, 0f, .056f, .005f))
+            if (i == pool.size) {
+                val radius = if (c.from != null && !capture) CELL_PITCH * .155f else .056f
+                pool.add(root.disc(if (capture) coral else glow, 0f, radius, .005f))
+            }
             pool[i].move(cell(dest, .003f))
             pool[i].enabled = true
         }
@@ -177,58 +187,20 @@ class SpatialBoard {
 
     private fun addFrame() {
         // Leave space behind the tall back row so the far labels clear the pieces.
-        val clearance = RAIL_CLEARANCE
-        val centerZ = -clearance / 2
+        val centerZ = -FAR_MARGIN / 2
         val outer = FRAME_SIDE + .016f
-        root.box(rim, 0f, -.038f, centerZ, outer + .023f, .066f, outer + clearance + .023f, .022f)
-        val walnut = ClassicMaterials.surface(ClassicMaterials.wood(0xff60311e.toInt(), 8))
-        root.box(brass, 0f, -.010f, centerZ, outer, .008f, outer + clearance, .003f)
-        root.box(walnut, 0f, -.005f, centerZ, FRAME_SIDE, .007f, FRAME_SIDE + clearance)
-        root.box(brass, 0f, -.001f, 0f, PLAY_SIDE + .008f, .001f, PLAY_SIDE + .008f, 0f)
+        root.box(rim, 0f, -.038f, centerZ, outer + .023f, .066f, outer + FAR_MARGIN + .023f, .022f)
+        root.box(brass, 0f, -.010f, centerZ, outer, .008f, outer + FAR_MARGIN, .003f)
         root.box(
-            ClassicMaterials.surface(ClassicMaterials.squares()),
+            ClassicMaterials.surface(classicTop()),
             0f,
-            -.001f,
-            0f,
-            PLAY_SIDE,
-            .002f,
-            PLAY_SIDE,
+            -.004f,
+            centerZ,
+            FRAME_SIDE,
+            .008f,
+            FRAME_SIDE + FAR_MARGIN,
             0f
         )
-        val offset = (PLAY_SIDE + FRAME_WIDTH) / 2
-        val far = -offset - clearance
-        root.box(
-            walnut,
-            0f,
-            RAIL_HEIGHT / 2 - .002f,
-            far,
-            FRAME_SIDE,
-            RAIL_HEIGHT,
-            FRAME_WIDTH,
-            .004f
-        )
-        root.box(brass, 0f, .011f, far + FRAME_WIDTH / 2, FRAME_SIDE - .006f, .003f, .002f, 0f)
-        fun labelMaterial(edge: BoardEdge) = ClassicMaterials.surface(edge.texture())
-        for (sign in listOf(-1f, 1f)) for (end in listOf(-offset - clearance, offset)) {
-            root
-                .box(
-                    brass,
-                    sign * offset,
-                    if (end < 0f) RAIL_HEIGHT else 0f,
-                    end,
-                    .022f,
-                    .003f,
-                    .022f
-                )
-                .rotateY(PI.toFloat() / 4)
-        }
-        val files = labelMaterial(BoardEdge.FILES)
-        val ranks = labelMaterial(BoardEdge.RANKS)
-        root.box(files, 0f, RAIL_HEIGHT - .001f, far, PLAY_SIDE, .002f, FRAME_WIDTH, 0f)
-        root.box(files, 0f, -.001f, offset, PLAY_SIDE, .002f, FRAME_WIDTH, 0f)
-        for (pos in listOf(-offset, offset)) {
-            root.box(ranks, pos, -.001f, 0f, FRAME_WIDTH, .002f, PLAY_SIDE, 0f)
-        }
     }
 
     internal fun position(view: BoardView) {

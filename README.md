@@ -4,13 +4,13 @@ Roll three dice, move the matching pieces and capture the king. A pawn can open 
 
 This is Fortemate’s Kotlin prototype for the PICO Space Program. You can play White against a bot or watch two bots play. The classic set pairs maple and walnut squares with original turned pieces and a felt dice tray.
 
-![White knight selected on b1, with moves to a3 and c3 and a capture on d2](docs/classic.png)
+![White pawn selected on d2, with small mint dots on d3 and d4](docs/classic.png)
 
 ## Play
 
 Read the [board coordinates](docs/coordinates.png) from White’s side. Files run from a to h left to right, and ranks run from 1 to 8 from near to far. Both pairs of opposite edges show the same labels.
 
-Open **How to play** for a two-page guide. Select **Play white**, then tap any die in the tray or press **Roll dice**. Each face corresponds to a piece, from 1 for a pawn through knight, bishop, rook and queen to 6 for a king. Tap a ready die in the tray or on the panel to highlight its playable pieces. You can also select a highlighted piece directly. It lifts, and the matching die turns gold. Mint circles show open destinations and coral circles show captures. Tap a destination to move or **Back** to clear the selection. The side panel offers the same choices.
+Open **How to play** for a two-page guide. Select **Play white**, then tap any die in the tray or press **Roll dice**. Each face corresponds to a piece, from 1 for a pawn through knight, bishop, rook and queen to 6 for a king. Tap a ready die in the tray or on the panel to highlight its playable pieces. You can also select a highlighted piece directly. It lifts, and the matching die turns gold. Mint dots show open destinations and coral circles show captures. Tap anywhere on the destination square to move or **Back** to clear the selection. The side panel offers the same choices.
 
 A blue outline marks the square being pressed. An unavailable square keeps the current selection and briefly shows its coordinates on the panel. Castling moves the king and rook together and uses both dice.
 
