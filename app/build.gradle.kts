@@ -77,6 +77,12 @@ dependencies {
 
     // AndroidX, Compose, and other dependencies
     implementation(libs.androidx.core.ktx)
+    constraints {
+        implementation("androidx.lifecycle:lifecycle-viewmodel-compose") {
+            version { reject("2.11.+") }
+            because("PICO SpatialView 6.3.4 crashes on startup without LocalHostDefaultProvider")
+        }
+    }
     implementation(libs.lifecycle.runtime.ktx)
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.activity.compose)
