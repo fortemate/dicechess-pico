@@ -17,7 +17,7 @@ sourceSets.main {
     )
 }
 
-dependencies { implementation("org.scala-lang:scala3-library_3:3.8.4") }
+dependencies { implementation("org.scala-lang:scala3-library_3:3.10.1") }
 
 tasks.withType<ScalaCompile>().configureEach {
     scalaCompileOptions.additionalParameters = listOf("-release:17", "-language:strictEquality", "-Yexplicit-nulls")
