@@ -6,12 +6,13 @@ plugins {
 
 android {
     namespace = "com.fortemate.picochess"
-    compileSdk = 35
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
+    buildToolsVersion = "37.0.0"
 
     defaultConfig {
         applicationId = "com.fortemate.dicechess.pico"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 37
         versionCode = 1
         versionName = libs.versions.spatialBom.get()
 
