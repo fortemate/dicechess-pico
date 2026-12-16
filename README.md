@@ -38,6 +38,12 @@ adb shell am start -n com.fortemate.dicechess.pico/com.fortemate.picochess.platf
 
 For an existing checkout run `git submodule update --init` after switching revisions. Use **Watch bots** for a hands-free game. To see the settled rolls and moves, run `adb logcat -s DiceLab FortemateGame FortematePlay`.
 
+## Checking toolchain upgrades
+
+Android CI builds both debug and minified release APKs. CodeQL checks GitHub Actions and traces Kotlin compilation with the engine submodule initialized. A buildless Java scan cannot check the Kotlin app. Keep the Kotlin compiler within the [CodeQL extractor's supported range](https://codeql.github.com/docs/codeql-overview/supported-languages-and-frameworks/) when updating the [Gradle and AGP versions](https://kotlinlang.org/docs/gradle-configure-project.html).
+
+After changing the toolchain, run a bot match in the PICO emulator. Compare the three settled faces with each logged roll and replay the trace against the engine.
+
 ## What runs where
 
 - The [existing Dice Chess engine](https://github.com/fortemate/dicechess-engine) supplies the rules and bots. The engine module builds a pinned public revision and exposes a small Scala bridge to Kotlin.
