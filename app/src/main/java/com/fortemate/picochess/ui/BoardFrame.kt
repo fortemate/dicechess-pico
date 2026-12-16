@@ -5,7 +5,6 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
 
-internal const val FAR_MARGIN = .134f
 internal const val PLAY_SIDE = 8 * CELL_PITCH
 internal const val FRAME_WIDTH = .068f
 internal const val FRAME_SIDE = PLAY_SIDE + 2 * FRAME_WIDTH
@@ -26,26 +25,25 @@ internal enum class BoardEdge(val labels: String) {
     }
 }
 
-/** All inlays share the playing surface. The extra margin is behind rank eight only. */
+/** All inlays share the playing surface. All four borders have equal width. */
 internal fun classicTop(): Bitmap {
     val squares = ClassicMaterials.squares()
     val scale = squares.width / PLAY_SIDE
     val width = (FRAME_SIDE * scale).toInt()
-    val height = ((FRAME_SIDE + FAR_MARGIN) * scale).toInt()
-    val image = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val image = Bitmap.createBitmap(width, width, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(image)
-    canvas.drawBitmap(ClassicMaterials.wood(0xff60311e.toInt(), 8, 1f, width, height), 0f, 0f, null)
+    canvas.drawBitmap(ClassicMaterials.wood(0xff60311e.toInt(), 8, 1f, width, width), 0f, 0f, null)
     // The box top reverses both axes. Centre the drawing on the 64 playable squares.
-    canvas.rotate(180f, width / 2f, height / 2f)
-    canvas.translate(width / 2f, height - width / 2f)
+    canvas.rotate(180f, width / 2f, width / 2f)
+    canvas.translate(width / 2f, width / 2f)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xffd69a58.toInt() }
     val half = squares.width / 2f
     val border = half + scale * .003f
     canvas.drawRect(-border, -border, border, border, paint)
     canvas.drawBitmap(squares, -half, -half, null)
     val offset = half + FRAME_WIDTH * scale / 2
-    val far = -offset - FAR_MARGIN * scale
-    for (x in listOf(-offset, offset)) for (y in listOf(far, offset)) {
+    val edges = listOf(-offset, offset)
+    for (x in edges) for (y in edges) {
         canvas.save()
         canvas.translate(x, y)
         canvas.rotate(45f)
@@ -57,7 +55,7 @@ internal fun classicTop(): Bitmap {
     paint.textSize = FRAME_WIDTH * scale * .75f
     paint.textAlign = Paint.Align.CENTER
     paint.color = 0xffffe0a4.toInt()
-    for (y in listOf(far, offset)) BoardEdge.FILES.draw(canvas, CELL_PITCH * scale, y, paint)
-    for (x in listOf(-offset, offset)) BoardEdge.RANKS.draw(canvas, CELL_PITCH * scale, x, paint)
+    for (y in edges) BoardEdge.FILES.draw(canvas, CELL_PITCH * scale, y, paint)
+    for (x in edges) BoardEdge.RANKS.draw(canvas, CELL_PITCH * scale, x, paint)
     return image
 }

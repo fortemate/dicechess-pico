@@ -4,7 +4,7 @@ Roll three dice, move the matching pieces and capture the king. A pawn can open 
 
 This is Fortemate’s Kotlin prototype for the PICO Space Program. You can play White against a bot or watch two bots play. The classic set pairs maple and walnut squares with original turned pieces and a felt dice tray.
 
-![White pawn selected on d2, with small mint dots on d3 and d4](docs/classic.png)
+![Classic chess set at the starting position with a flat, symmetrical walnut frame](docs/classic.png)
 
 ## Play
 

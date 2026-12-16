@@ -186,21 +186,19 @@ class SpatialBoard {
         Vector3((i % 8 - 3.5f) * pitch, y, (i / 8 - 3.5f) * pitch)
 
     private fun addFrame() {
-        // Leave space behind the tall back row so the far labels clear the pieces.
-        val centerZ = -FAR_MARGIN / 2
+        fun layer(
+            mat: PhysicallyBasedMaterial,
+            side: Float,
+            y: Float,
+            thickness: Float,
+            bevel: Float
+        ) {
+            root.box(mat, 0f, y, 0f, side, thickness, side, bevel)
+        }
         val outer = FRAME_SIDE + .016f
-        root.box(rim, 0f, -.038f, centerZ, outer + .023f, .066f, outer + FAR_MARGIN + .023f, .022f)
-        root.box(brass, 0f, -.010f, centerZ, outer, .008f, outer + FAR_MARGIN, .003f)
-        root.box(
-            ClassicMaterials.surface(classicTop()),
-            0f,
-            -.004f,
-            centerZ,
-            FRAME_SIDE,
-            .008f,
-            FRAME_SIDE + FAR_MARGIN,
-            0f
-        )
+        layer(rim, outer + .023f, -.038f, .066f, .022f)
+        layer(brass, outer, -.010f, .008f, .003f)
+        layer(ClassicMaterials.surface(classicTop()), FRAME_SIDE, -.004f, .008f, 0f)
     }
 
     internal fun position(view: BoardView) {

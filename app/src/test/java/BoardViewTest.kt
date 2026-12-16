@@ -24,9 +24,8 @@ class BoardViewTest {
         for (size in 80..115 step 5) for (distance in -15..10 step 5) for (tilt in 0..65 step 5) {
             val v = BoardView(size, distance, tilt)
             val r = v.scale * FRAME_SIDE / 2
-            val far = r + FAR_MARGIN * v.scale
-            assertTrue(v.y + far * sin(v.radians) <= 1.021f)
-            assertTrue(v.z - far * cos(v.radians) >= -1f)
+            assertTrue(v.y + r * sin(v.radians) <= 1.021f)
+            assertTrue(v.z - r * cos(v.radians) >= -1f)
             assertTrue(v.z + r * cos(v.radians) <= .695f)
             assertTrue(v.y - r * sin(v.radians) >= -.280f)
             assertTrue(v.x + r <= .311f)
