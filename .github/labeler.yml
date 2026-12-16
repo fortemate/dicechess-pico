@@ -1,0 +1,21 @@
+enhancement:
+  - head-branch: ['^feat/', '^feature/']
+bug:
+  - head-branch: ['^bug/', '^fix/']
+refactoring:
+  - head-branch: ['^refactor/']
+performance:
+  - head-branch: ['^perf/']
+testing:
+  - changed-files:
+      - any-glob-to-any-file: ['**/src/test/**', '**/src/androidTest/**']
+documentation:
+  - changed-files:
+      - any-glob-to-any-file: ['*.md', 'docs/**']
+ci-cd:
+  - changed-files:
+      - any-glob-to-any-file: ['.github/**', '.editorconfig', '.coderabbit.yaml']
+dependencies:
+  - head-branch: ['^dependabot/']
+  - changed-files:
+      - any-glob-to-any-file: ['gradle/**', 'upstream/dicechess-engine', '**/*.gradle.kts']
