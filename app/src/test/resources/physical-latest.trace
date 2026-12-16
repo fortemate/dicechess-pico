@@ -22,10 +22,10 @@ ROLL|7|454
 7|0|454|b3d5,h1g1,g1g7|1r2kb1r/pp3pRp/n4n2/2pQp3/P7/2P4b/1P1PPP1P/RNB1KB2 w k - 0 4|*
 settled=[1, 4, 6]
 ROLL|8|146
-8|1|146|b7b5,b8b6,e8e7|5b1r/p3kpRp/nr3n2/1ppQp3/P7/2P4b/1P1PPP1P/RNB1KB2 b - - 2 4|*
+8|1|146|b7b5,b8b6,e8e7|5b1r/p3kpRp/nr3n2/1ppQp3/P7/2P4b/1P1PPP1P/RNB1KB2 b - b6 2 4|*
 settled=[6, 2, 3]
 ROLL|9|623
-9|0|623|e1d1,b1a3,f1h3|5b1r/p3kpRp/nr3n2/1ppQp3/P7/N1P4B/1P1PPP1P/R1BK4 w - - 0 5|*
+9|0|623|e1d1,b1a3,f1h3|5b1r/p3kpRp/nr3n2/1ppQp3/P7/N1P4B/1P1PPP1P/R1BK4 w - b6 0 5|*
 settled=[4, 2, 2]
 ROLL|10|422
 10|1|422|f6d5,d5c3,b6d6|5b1r/p3kpRp/n2r4/1pp1p3/P7/N1n4B/1P1PPP1P/R1BK4 b - - 1 5|*
