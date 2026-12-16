@@ -29,7 +29,16 @@ internal fun Turn.feedback(
     val playable =
         when {
             choice != null -> choice.legal.mapTo(mutableSetOf(), ::face)
-            nextMove != null -> Engine.legalNextMoves(position).mapTo(mutableSetOf(), ::face)
+            nextMove != null -> {
+                // Animation frames need the same turn-start restrictions as actual play.
+                val index = frames.indexOf(position)
+                val rolled = Engine.beginTurn(frames.firstOrNull() ?: position)
+                moves
+                    .take(index.coerceAtLeast(0))
+                    .fold(rolled) { turn, move -> turn.advance(move) }
+                    .legalMoves()
+                    .mapTo(mutableSetOf(), ::face)
+            }
             else -> emptySet()
         }
     val selected = (choice?.from ?: nextMove)?.let(::face) ?: choice?.filterFace

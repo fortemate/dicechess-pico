@@ -8,7 +8,7 @@ import dicechess.engine.search.{AggressiveSearch, GreedySearch}
 import scala.util.Random
 import scala.jdk.CollectionConverters.*
 
-/** Only immutable DFEN, UCI strings and primitive values cross into Kotlin. */
+/** Expose DFEN positions and UCI moves without leaking Scala collections to Kotlin. */
 object DiceEngine:
   def canonical(text: String): String = toDfen(parseDfen(text))
   def activeColor(text: String): Int = if parseDfen(text).activeColor == Color.White then 0 else 1
@@ -20,17 +20,12 @@ object DiceEngine:
   def isGameOver(text: String): Boolean = dicechess.engine.jvmapi.JvmApi.isGameOver(parseDfen(text))
   def winner(text: String): Int = dicechess.engine.jvmapi.JvmApi.winner(parseDfen(text))
 
-  private def choices(s: GameState) =
-    if dicechess.engine.jvmapi.JvmApi.isGameOver(s) then Nil else TurnGenerator.generateAllLegalTurnPaths(s).flatMap(_.headOption).distinct
-
-  def legalNextMoves(text: String): Array[String] =
-    choices(parseDfen(text)).map(_.toUci).distinct.toArray
-
-  def applyMicroMove(text: String, token: String): String =
+  def beginTurn(text: String): RolledTurn =
     val state = parseDfen(text)
-    val move = choices(state).find(_.toUci == token)
-      .getOrElse(throw new IllegalArgumentException(s"Illegal move: $token"))
-    toDfen(state.makeMove(move).withDiceSlotsOf(state.diceAfter(move)))
+    val paths =
+      if dicechess.engine.jvmapi.JvmApi.isGameOver(state) then Nil
+      else TurnGenerator.generateAllLegalTurnPaths(state)
+    new RolledTurn(state, paths)
 
   def botTurn(text: String, name: String, seed: Long): Array[String] =
     val bot = name match
@@ -38,3 +33,16 @@ object DiceEngine:
       case "aggressive" => AggressiveSearch
       case _ => throw new IllegalArgumentException(s"Unknown bot: $name")
     bot.findBestMove(parseDfen(text), new Random(seed)).toList.flatMap(_.moves).map(_.toUci).toArray
+
+/** Preserve turn-start eligibility (notably en passant) while the player spends dice. */
+final class RolledTurn private[engine] (state: GameState, paths: List[List[Move]]):
+  val position: String = toDfen(state)
+
+  def legalMoves(): Array[String] = paths.flatMap(_.headOption).map(_.toUci).distinct.toArray
+
+  def advance(token: String): RolledTurn =
+    val matching = paths.filter(_.headOption.exists(_.toUci == token))
+    require(matching.nonEmpty, s"Illegal move: $token")
+    val move = matching.head.head
+    val next = state.makeMove(move).withDiceSlotsOf(state.diceAfter(move))
+    new RolledTurn(next, matching.map(_.tail))

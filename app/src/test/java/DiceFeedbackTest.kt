@@ -15,7 +15,7 @@ class DiceFeedbackTest {
             listOf(DieState.SELECTED, DieState.SELECTED, DieState.BLOCKED),
             selected.map { it.state }
         )
-        val after = roll.copy(position = Engine.applyMicroMove(state, "e1g1"))
+        val after = roll.copy(position = Engine.beginTurn(state).advance("e1g1").position())
         assertEquals(
             listOf(DieState.USED, DieState.USED, DieState.BLOCKED),
             after.feedback(previous = selected).map { it.state }
@@ -55,7 +55,10 @@ class DiceFeedbackTest {
                     for (dst in selected.options) {
                         val move = selected.pick(dst).second!!
                         assertTrue(move in choice.legal)
-                        val after = turn.copy(position = Engine.applyMicroMove(turn.position, move))
+                        val after =
+                            turn.copy(
+                                position = Engine.beginTurn(turn.position).advance(move).position()
+                            )
                         val spent = after.feedback(previous = displayed)
                         assertEquals(
                             listOf(slot),
@@ -79,7 +82,8 @@ class DiceFeedbackTest {
         val dice = listOf(4, 5, 1)
         val position = Engine.withDice("4k3/P7/8/8/8/8/8/4K3 w - - 0 1", dice.toIntArray())
         val turn = Turn(1, 0, dice, emptyList(), position)
-        val choice = Choice(Engine.legalNextMoves(position).toList())
+        val rolled = Engine.beginTurn(position)
+        val choice = Choice(rolled.legalMoves().toList())
         val selected = choice.filterBy(1, position).pick("a7").first
         val aimed = turn.feedback(selected, preferred = 2)
         val promotion = selected.pick("a8").first
@@ -87,8 +91,9 @@ class DiceFeedbackTest {
         assertSame(promotion, promotion.filterBy(5, position))
         assertEquals(choice, promotion.pick("Back").first)
         val move = promotion.pick("a7a8q").second!!
-        val next = Engine.applyMicroMove(position, move)
-        val choices = Choice(Engine.legalNextMoves(next).toList())
+        val promoted = rolled.advance(move)
+        val next = promoted.position()
+        val choices = Choice(promoted.legalMoves().toList())
         assertEquals(
             listOf(DieState.BLOCKED, DieState.READY, DieState.USED),
             turn.copy(position = next).feedback(choices, previous = aimed).map { it.state }
