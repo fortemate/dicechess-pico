@@ -53,7 +53,7 @@
             <!-- Default size of the WindowContainer, uses dp as the default unit -->
             <meta-data
                 android:name="pico.spatial.windowcontainer.defaultsize"
-                android:value="3200x2700x2300" />
+                android:value="3200x2700x2700" />
             <!-- WindowContainer's resize type
             0: Automatic, a system default setting, set to ContentMinSize currently
             1: ContentMinSize, constrains that WindowContainer's size cannot be smaller than root view's minSize

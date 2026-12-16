@@ -5,6 +5,43 @@ import org.junit.Test
 
 class PlayerTest {
     @Test
+    fun pawnUnlocksQueen() {
+        val game = PlayerGame(42)
+        val roll = game.roll(listOf(1, 5, 5))
+        val choice = Choice(game.legal())
+        assertEquals(DieState.BLOCKED, roll.feedback(choice)[1].state)
+        val next = game.choose(roll.position, "d2d4")
+        val queen = Choice(game.legal()).filterBy(5, next.position)
+        assertEquals(listOf("d1"), queen.options)
+        assertEquals(
+            listOf(DieState.USED, DieState.SELECTED, DieState.READY),
+            next.feedback(queen).map { it.state }
+        )
+        assertEquals(queen, queen.filterBy(5, next.position))
+        assertEquals(Choice(game.legal()), queen.pick("Back").first)
+    }
+
+    @Test
+    fun filterAndSpendDuplicates() {
+        val game = PlayerGame(42)
+        val roll = game.roll(listOf(1, 2, 1))
+        val pawns = Choice(game.legal()).filterBy(1, roll.position)
+        val chosen = roll.feedback(pawns, preferred = 2)
+        assertEquals(DieState.SELECTED, chosen[2].state)
+        val knights = Choice(game.legal()).filterBy(2, roll.position)
+        assertEquals(setOf("b1", "g1"), knights.options.toSet())
+        assertEquals(knights, knights.pick("d2").first)
+        val next = game.choose(roll.position, "d2d4")
+        val spent = next.feedback(Choice(game.legal()), previous = chosen)
+        assertEquals(DieState.USED, spent[2].state)
+        assertEquals(DieState.READY, spent[0].state)
+        assertEquals(
+            listOf(DieState.USED, DieState.READY, DieState.SELECTED),
+            next.feedback(Choice(game.legal()).filterBy(1, next.position)).map { it.state }
+        )
+    }
+
+    @Test
     fun legalOnly() {
         val game = PlayerGame(42)
         val first = game.roll(listOf(1, 1, 1))

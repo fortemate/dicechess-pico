@@ -8,38 +8,110 @@ import kotlin.math.*
 import kotlinx.coroutines.delay
 
 class SpatialBoard {
-    val root = Entity()
+    // Keep an identity parent in SpatialView space for inverse hit transforms.
+    val origin = Entity()
+    private val root = Entity().also { origin.addChild(it) }
     private val surface = Entity()
     private lateinit var converter: SpatialCoordinateSpaceConverter
     var input: ((String) -> Unit)? = null
 
+    internal var adjusting = false
+
     fun tap(entity: Entity?, position: Vector3) {
-        if (entity != surface) return
-        // Convert SpatialView pixels to metres, then undo the board pose and scale.
-        val space = converter.localSpatialCoordinateSpace
-        val point = converter.convertPosition(position, ViewCoordinateSpace.Local, space)
-        val local = root.convertPositionFrom(point, space.origin)
-        val name = boardSquare(local.x, local.z) ?: return
+        val name = hit(entity, position) ?: return
         android.util.Log.i("FortematePlay", "TAP|$name")
         input?.invoke(name)
+    }
+
+    internal fun hit(entity: Entity?, position: Vector3): String? {
+        if (adjusting || entity == null) return null
+        if (entity != surface) {
+            // Resolve against the live layout, including captures and pooled pieces.
+            val owner = entity.getParent()
+            val i = tokens.entries.firstOrNull { it.value.second == owner }?.key ?: return null
+            return "${'a' + i % 8}${8 - i / 8}"
+        }
+        val point =
+            converter.convertPosition(
+                position,
+                ViewCoordinateSpace.Local,
+                converter.localSpatialCoordinateSpace
+            )
+        val local = root.convertPositionFrom(point, origin)
+        return boardSquare(local.x, local.z)
+    }
+
+    private val cursor by lazy {
+        Entity().also { frame ->
+            val sky = paint(.18f, .76f, 1f)
+            for (sign in listOf(-1f, 1f)) {
+                frame.box(sky, .055f * sign, 0f, 0f, .009f, .005f, .118f)
+                frame.box(sky, 0f, 0f, .055f * sign, .118f, .005f, .009f)
+            }
+            root.addChild(frame)
+        }
+    }
+
+    private var pointed: String? = null
+
+    private var choosing = false
+
+    internal fun preview(name: String?) {
+        if (name != null && !choosing) return
+        if (name == pointed) return
+        pointed = name
+        if (name != null) cursor.move(cell(square(name), .010f))
+        cursor.enabled = name != null
     }
 
     private val hints = mutableListOf<Entity>()
     private val glow = paint(.16f, .89f, .72f)
 
+    private var lifted: Int? = null
+    private val destinations = mutableListOf<Entity>()
+    private val captures = mutableListOf<Entity>()
+    private val coral = paint(1f, .24f, .13f)
+
     fun hints(c: Choice?) {
+        preview(null)
+        choosing = c != null && c.promotion == null
+        lifted?.let { tokens[it]?.second?.move(cell(it)) }
+        lifted = null
+        destinations.forEach { it.enabled = false }
+        captures.forEach { it.enabled = false }
+        marks.forEach { it.enabled = false }
         hints.forEach { it.enabled = false }
         if (c == null) return
-        marks.forEach { it.enabled = false }
         if (c.from != null) {
+            val src = square(c.from)
+            lifted = src
+            tokens[src]?.second?.move(cell(src, .032f))
             marks[0].move(cell(square(c.from), .002f))
             marks[0].enabled = true
         }
         if (c.promotion != null) return
-        for ((i, s) in c.options.withIndex()) {
-            if (i == hints.size) hints.add(root.box(glow, 0f, 0f, 0f, .115f, .004f, .115f, .001f))
-            hints[i].move(cell(square(s), .002f))
-            hints[i].enabled = true
+        var normal = 0
+        var hits = 0
+        for (s in c.options) {
+            val dest = square(s)
+            val capture =
+                c.from != null &&
+                    (dest in tokens ||
+                        (tokens[square(c.from)]?.first?.uppercaseChar() == 'P' &&
+                            c.from[0] != s[0]))
+            val pool =
+                when {
+                    capture -> captures
+                    c.from == null -> hints
+                    else -> destinations
+                }
+            val i = if (capture) hits++ else normal++
+            if (i == pool.size) {
+                val radius = if (c.from != null && !capture) CELL_PITCH * .155f else .056f
+                pool.add(root.disc(if (capture) coral else glow, 0f, radius, .005f))
+            }
+            pool[i].move(cell(dest, .003f))
+            pool[i].enabled = true
         }
     }
 
@@ -54,12 +126,13 @@ class SpatialBoard {
             setRoughness(.47f)
         }
 
-    private val light = paint(1f, .90f, .67f)
-    private val dark = paint(.095f, .16f, .255f)
+    private fun pieceScale(size: Float = 1f) = Vector3(size, size * .88f, size)
+
+    private val light = paint(1f, .84f, .57f)
+    private val dark = paint(.275f, .155f, .11f)
+    private val brass = paint(.84f, .49f, .16f)
     private val gold = paint(.98f, .54f, .115f)
-    private val jade = paint(.07f, .38f, .34f)
-    private val paper = paint(.86f, .82f, .66f)
-    private val rim = paint(.048f, .15f, .15f)
+    private val rim = paint(.085f, .034f, .015f)
     private val meshes = mutableMapOf<String, MeshResource>()
 
     private fun Entity.move(v: Vector3) {
@@ -119,32 +192,33 @@ class SpatialBoard {
         Vector3((i % 8 - 3.5f) * pitch, y, (i / 8 - 3.5f) * pitch)
 
     private fun addFrame() {
-        // Leave space behind the tall back row so the far labels clear the pieces.
-        val clearance = .105f
-        val centerZ = -clearance / 2
-        val outer = FRAME_SIDE + .016f
-        root.box(rim, 0f, -.038f, centerZ, outer + .023f, .066f, outer + clearance + .023f, .022f)
-        root.box(gold, 0f, -.007f, centerZ, outer, .009f, outer + clearance, .004f)
-        root.box(dark, 0f, -.005f, centerZ, FRAME_SIDE, .009f, FRAME_SIDE + clearance)
-        val offset = (PLAY_SIDE + FRAME_WIDTH) / 2
-        fun labelMaterial(edge: BoardEdge) =
-            paint(1f, 1f, 1f).apply { setBaseColorTexture(TextureResource.create(edge.texture())) }
-        val files = labelMaterial(BoardEdge.FILES)
-        val ranks = labelMaterial(BoardEdge.RANKS)
-        root.box(files, 0f, -.001f, -offset - clearance, PLAY_SIDE, .002f, FRAME_WIDTH, 0f)
-        root.box(files, 0f, -.001f, offset, PLAY_SIDE, .002f, FRAME_WIDTH, 0f)
-        for (pos in listOf(-offset, offset)) {
-            root.box(ranks, pos, -.001f, 0f, FRAME_WIDTH, .002f, PLAY_SIDE, 0f)
+        fun layer(
+            mat: PhysicallyBasedMaterial,
+            side: Float,
+            y: Float,
+            thickness: Float,
+            bevel: Float
+        ) {
+            root.box(mat, 0f, y, 0f, side, thickness, side, bevel)
         }
+        val outer = FRAME_SIDE + .016f
+        layer(rim, outer + .023f, -.038f, .066f, .022f)
+        layer(brass, outer, -.010f, .008f, .003f)
+        layer(ClassicMaterials.surface(classicTop()), FRAME_SIDE, -.004f, .008f, 0f)
+    }
+
+    internal fun position(view: BoardView) {
+        root.move(Vector3(view.x, view.y, view.z))
+        val angle = view.radians / 2
+        root.components.get<TransformComponent>()!!.setScaleVector(Vector3(view.scale))
+        root.components
+            .get<TransformComponent>()!!
+            .setQuaternion(Quat(sin(angle), 0f, 0f, cos(angle)))
+        android.util.Log.i("FortematePlay", "VIEW|$view")
     }
 
     fun setup(space: SpatialCoordinateSpaceConverter) {
         converter = space
-        root.move(Vector3(-.28f, .213f, -.095f))
-        val angle = .48f
-        root.components
-            .get<TransformComponent>()!!
-            .setQuaternion(Quat(sin(angle), 0f, 0f, cos(angle)))
         addFrame()
         surface.move(Vector3(0f, -.006f, 0f))
         surface.components.set(InteractableComponent())
@@ -156,19 +230,6 @@ class SpatialBoard {
             )
         )
         root.addChild(surface)
-        for (i in 0..63) {
-            val p = cell(i)
-            root.box(
-                if ((i / 8 + i % 8) % 2 == 0) paper else jade,
-                p.x,
-                -.004f,
-                p.z,
-                .121f,
-                .008f,
-                .121f,
-                .001f
-            )
-        }
         for (mat in listOf(gold, paint(1f, .27f, .04f))) {
             val mark = root.box(mat, 0f, .002f, 0f, .119f, .004f, .119f, .001f)
             mark.enabled = false
@@ -177,66 +238,83 @@ class SpatialBoard {
         reset()
     }
 
+    private val targets = mutableMapOf<Char, ShapeResource>()
+
+    private fun carving(key: Char) =
+        meshes.getOrPut("classic-$key") {
+            val shape =
+                when {
+                    key.isLowerCase() -> Staunton.target(key.uppercaseChar())
+                    key == 'M' -> Staunton.muzzle()
+                    else -> Staunton.body(key)
+                }
+            MeshResource.createWithMeshModel(
+                MeshModel(
+                    shape.vertices.map { Vector3(it.x * .001f, it.y * .001f, it.z * .001f) },
+                    shape.indices,
+                    shape.normals.map { Vector3(it.x, it.y, it.z) }
+                ),
+                name = "classic-$key"
+            )
+        }
+
+    private fun Entity.rotateY(a: Float) {
+        components.get<TransformComponent>()!!.setQuaternion(Quat(0f, sin(a / 2), 0f, cos(a / 2)))
+    }
+
     private fun sculpt(c: Char): Entity {
         val body = if (c.isUpperCase()) light else dark
+        val kind = c.uppercaseChar()
         val p = Entity()
         root.addChild(p)
+        p.components.get<TransformComponent>()!!.setScaleVector(pieceScale())
         with(p) {
-            val pawn = c.uppercaseChar() == 'P'
-            val radius = if (pawn) .035f else .045f
-            disc(body, .009f, radius, .018f)
-            disc(gold, .019f, radius * .92f, .005f)
-            disc(body, .026f, radius * .79f, .010f)
-            val height =
-                when (c.uppercaseChar()) {
-                    'P' -> .024f
-                    'K',
-                    'Q' -> .063f
-                    'B' -> .047f
-                    else -> .033f
+            val target =
+                targets.getOrPut(kind) {
+                    ShapeResource.createConvexMesh(carving(kind.lowercaseChar()))
                 }
-            val y = .031f + height
-            disc(body, .031f + height / 2, radius * .49f, height)
-            disc(body, y, .71f * radius, .010f)
-            when (c.uppercaseChar()) {
-                'P' -> ball(body, y + .019f, .024f)
+            part(carving(kind), body, 0f, 0f, 0f).apply {
+                components.set(CollisionComponent(listOf(target), PhysicsMaterialResource()))
+                components.set(InteractableComponent())
+                components.set(HoverEffectComponent())
+            }
+            disc(brass, .016f, if (kind == 'P') .032f else .0405f, .0035f)
+            when (kind) {
+                'P' -> ball(body, .078f, .0235f)
                 'R' -> {
-                    disc(body, y + .014f, .039f, .026f)
-                    for (a in listOf(-.023f, .023f)) for (b in listOf(-.023f, .023f)) box(
-                        body,
-                        a,
-                        y + .033f,
-                        b,
-                        .022f,
-                        .018f,
-                        .022f
-                    )
+                    disc(rim, .095f, .023f, .002f)
+                    for (j in 0..5) {
+                        val a = j * PI.toFloat() / 3
+                        box(body, .029f * cos(a), .101f, -.029f * sin(a), .016f, .017f, .018f)
+                            .rotateY(a)
+                    }
                 }
                 'N' -> {
-                    val dir = if (c.isUpperCase()) -1f else 1f
-                    box(body, 0f, y + .014f, 0f, .045f, .049f, .044f, .009f)
-                    box(body, 0f, y + .034f, dir * .018f, .042f, .033f, .072f, .008f)
-                    for (a in listOf(-.014f, .014f)) {
-                        box(body, a, y + .054f, 0f, .012f, .026f, .014f)
-                        ball(gold, y + .04f, .006f, a * 1.48f, dir * .021f)
+                    part(carving('M'), body, 0f, 0f, 0f)
+                    rotateY(if (c.isUpperCase()) .48f else PI.toFloat() + .48f)
+                    for (sign in listOf(-1f, 1f)) {
+                        ball(brass, .112f, .004f, .018f, .015f * sign)
+                        ball(rim, .092f, .003f, .040f, .010f * sign)
+                        box(body, -.006f, .133f, .009f * sign, .011f, .023f, .008f, .003f)
                     }
                 }
                 'B' -> {
-                    ball(body, y + .021f, .029f)
-                    ball(gold, y + .054f, .009f)
-                }
-                'K' -> {
-                    disc(body, y + .015f, .034f, .028f)
-                    box(gold, 0f, y + .049f, 0f, .013f, .054f, .014f)
-                    box(gold, 0f, y + .054f, 0f, .047f, .013f, .014f)
+                    ball(body, .142f, .008f)
+                    box(brass, 0f, .121f, .018f, .005f, .036f, .009f)
+                        .components
+                        .get<TransformComponent>()!!
+                        .setQuaternion(Quat(0f, 0f, -.33f, .944f))
                 }
                 'Q' -> {
-                    disc(body, y + .012f, .035f, .022f)
-                    for (j in 0..5) {
-                        val a = j * PI.toFloat() / 3
-                        ball(gold, y + .028f, .011f, .027f * cos(a), .027f * sin(a))
+                    for (j in 0..7) {
+                        val a = j * PI.toFloat() / 4
+                        ball(brass, .137f, .007f, .029f * cos(a), .029f * sin(a))
                     }
-                    ball(body, y + .034f, .016f)
+                    ball(body, .147f, .010f)
+                }
+                'K' -> {
+                    box(brass, 0f, .155f, 0f, .012f, .044f, .013f)
+                    box(brass, 0f, .161f, 0f, .040f, .012f, .013f)
                 }
             }
         }
@@ -244,6 +322,7 @@ class SpatialBoard {
     }
 
     fun reset() {
+        preview(null)
         hints(null)
         sync(layout(START))
         marks.forEach { it.enabled = false }
@@ -274,14 +353,44 @@ class SpatialBoard {
             e.move(cell(if (i == 0) src else dest, .002f))
             e.enabled = true
         }
-        for (frame in 1..12) {
-            val t = frame / 12f
-            val u = t * t * (3 - 2 * t)
-            actor.move(
-                Vector3(a.x + (b.x - a.x) * u, .145f * 4 * t * (1 - t), a.z + (b.z - a.z) * u)
-            )
-            delay(22)
+        val after = layout(position)
+        val piece = tokens.getValue(src).first
+        val white = piece.isUpperCase()
+        val castle = castleRook(piece, move)
+        val rook = castle?.let { tokens.getValue(it.first).second }
+        val rookStart = castle?.let { cell(it.first) }
+        val rookEnd = castle?.let { cell(it.second) }
+        val victim =
+            tokens.entries
+                .firstOrNull { (i, token) ->
+                    token.first.isUpperCase() != white && after[i] != token.first
+                }
+                ?.value
+                ?.second
+                ?.components
+                ?.get<TransformComponent>()
+        try {
+            for (frame in 1..12) {
+                val t = frame / 12f
+                val u = t * t * (3 - 2 * t)
+                victim?.setScaleVector(pieceScale((1.6f - 1.65f * t).coerceIn(.05f, 1f)))
+                if (rook != null && rookStart != null && rookEnd != null) {
+                    rook.move(Vector3(rookStart.x + (rookEnd.x - rookStart.x) * u, 0f, rookStart.z))
+                }
+                actor.move(
+                    Vector3(
+                        a.x + (b.x - a.x) * u,
+                        (if (castle == null) .145f else .23f) * 4 * t * (1 - t),
+                        a.z + (b.z - a.z) * u
+                    )
+                )
+                delay(22)
+            }
+        } finally {
+            victim?.setScaleVector(pieceScale())
+            if (rookStart != null) rook?.move(rookStart)
+            actor.move(a)
         }
-        sync(layout(position))
+        sync(after)
     }
 }
