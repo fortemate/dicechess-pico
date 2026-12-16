@@ -42,7 +42,9 @@ For an existing checkout run `git submodule update --init` after switching revis
 
 Android CI builds both debug and minified release APKs. CodeQL checks GitHub Actions and traces Kotlin compilation with the engine submodule initialized. A buildless Java scan cannot check the Kotlin app. Keep the Kotlin compiler within the [CodeQL extractor's supported range](https://codeql.github.com/docs/codeql-overview/supported-languages-and-frameworks/) when updating the [Gradle and AGP versions](https://kotlinlang.org/docs/gradle-configure-project.html).
 
-After changing the toolchain, run a bot match in the PICO emulator. Compare the three settled faces with each logged roll and replay the trace against the engine.
+After changing the toolchain, run a bot match in both debug and a locally signed, minified release build in the PICO emulator. Launching the menu alone does not initialize the Scala engine. R8 must preserve Scala 3 lazy backing fields looked up by name. With Spatial SDK 6.3.4, Lifecycle ViewModel Compose 2.11.x crashes on first composition because the spatial host lacks `LocalHostDefaultProvider`. Recheck this constraint when upgrading PICO.
+
+Compare the three settled faces with each logged roll and replay the trace against the engine.
 
 ## What runs where
 
