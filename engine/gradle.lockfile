@@ -1,0 +1,9 @@
+# This is a Gradle generated file for dependency locking.
+# Manual edits can break the build and are not advised.
+# This file is expected to be part of source control.
+# To regenerate this file, run: ./gradlew :engine:dependencies --write-locks
+com.fortemate:dicechess-engine_3:0.19.3=compileClasspath,runtimeClasspath
+com.fortemate:dicechess-rules_3:0.19.3=compileClasspath,runtimeClasspath
+org.scala-lang:scala-library:3.10.1=compileClasspath,runtimeClasspath
+org.scala-lang:scala3-library_3:3.10.1=compileClasspath,runtimeClasspath
+empty=

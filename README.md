@@ -38,6 +38,16 @@ adb shell am start -n com.fortemate.dicechess.pico/com.fortemate.picochess.platf
 
 Use **Watch bots** for a hands-free game. To see the settled rolls and moves, run `adb logcat -s DiceLab FortemateGame FortematePlay`.
 
+## Updating locked dependencies
+
+The root `gradle.lockfile` tracks the app's compile and runtime classpaths for the variants built in CI. The Scala bridge has its own `engine/gradle.lockfile`. After changing a dependency, regenerate both files, review the diff and run the normal CI command above without `--write-locks`.
+
+```sh
+./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease :engine:dependencies --configuration runtimeClasspath --write-locks
+```
+
+If an older checkout compiled the engine from source, run `./gradlew clean` once to remove stale Scala classes and TASTy files before building.
+
 ## Checking toolchain upgrades
 
 Android CI builds both debug and minified release APKs. CodeQL checks GitHub Actions and traces Kotlin compilation. A buildless Java scan cannot check the Kotlin app. Keep the Kotlin compiler within the [CodeQL extractor's supported range](https://codeql.github.com/docs/codeql-overview/supported-languages-and-frameworks/) when updating the [Gradle and AGP versions](https://kotlinlang.org/docs/gradle-configure-project.html).
