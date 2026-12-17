@@ -18,5 +18,5 @@ reviews:
         JVM tests from actual PICO emulator evidence.
     - path: "**/*.gradle.kts"
       instructions: |
-        Check pinned engine revisions and runtime dependencies. Flag accidental
+        Check engine versions in the Gradle catalog and runtime dependencies. Flag accidental
         inclusion of SDK binaries or signing material.
