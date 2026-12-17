@@ -10,7 +10,7 @@ This is Fortemate’s Kotlin prototype for the PICO Space Program. You can play 
 
 Read the [board coordinates](docs/coordinates.png) from White’s side. Files run from a to h left to right, and ranks run from 1 to 8 from near to far. Both pairs of opposite edges show the same labels.
 
-Open **How to play** for a two-page guide. Select **Play white**, then tap any die in the tray or press **Roll dice**. Each face corresponds to a piece, from 1 for a pawn through knight, bishop, rook and queen to 6 for a king. Tap a ready die in the tray or on the panel to highlight its playable pieces. You can also select a highlighted piece directly. It lifts, and the matching die turns gold. Mint dots show open destinations and coral circles show captures. Tap anywhere on the destination square to move or **Back** to clear the selection. The side panel offers the same choices.
+Open **How to play** for a two-page guide. Select **Play white**, then tap any die in the tray or press **Roll dice**. Match the dots on a die to the number on a card. The large symbol shows which piece it controls. Ready cards have a mint border, selected cards turn gold, blocked cards dim, and used cards also shrink. Tap a ready die in the tray or on the panel to highlight its playable pieces. You can also select a highlighted piece directly. It lifts, and the matching die turns gold. Mint dots show open destinations and coral circles show captures. Tap anywhere on the destination square to move or **Back** to clear the selection. The side panel offers the same choices.
 
 Hover over a piece to highlight it. Tap the piece anywhere from its base to its top, or tap the exposed part of its square. A blue outline marks the square being pressed. An unavailable square keeps the current selection and briefly shows its coordinates on the panel. Castling moves the king and rook together and uses both dice.
 
@@ -20,9 +20,13 @@ The engine offers moves that lead to a legal turn. Use as many dice as possible 
 
 ## Board settings
 
-Open **Board settings** below the side panel, including during a match. **Tabletop** lays the board flat, **Comfort** keeps the original 55° tilt and [**Focus**](docs/focus.png) brings a larger board 15 cm closer at 65°. For Tabletop, look down from above or increase the tilt to see past the pieces.
+Open **Placement** below the side panel before or during a match. **Tabletop** starts with a flat 51 cm board and a 30 cm tray on the same virtual plane, **Comfort** starts at a 20° tilt and [**Focus**](docs/focus.png) brings a larger board 15 cm closer at 65°. For Tabletop, look down from above or increase the tilt to see past the pieces.
 
-Adjust size (80–115%), distance (15 cm closer to 10 cm farther than the original position) and tilt (0–65°) in steps of 5%, 5 cm and 5°. Each preset remembers its own changes on this device. **Reset** restores the selected preset. **Done** returns to the game. Board taps are disabled during setup, but bots continue playing.
+In **Tabletop**, choose **Adjust table** to unlock calibration. **Side** shifts the set up to 30 cm left or right. **Recenter** restores the default offsets and rotation within the app while preserving size and tilt. **Lock table** protects your calibration.
+
+Move both objects together using **Height** (±20 cm in 1 cm steps) and **Distance** (15 cm closer to 10 cm farther in 5 cm steps). **Rotation** turns them around their shared midpoint in 5° steps up to 45° either way. Placement is manual. The app does not detect furniture. Changes during a roll wait for the simulation to finish.
+
+**Board size** (80–115%) and **Board tilt** (0–65°) adjust the board in steps of 5% and 5°. The tray stays level. Each preset remembers its own changes on this device. **Reset** restores the selected preset, preserving table calibration in Tabletop. **Done** returns to the game. Board taps are disabled during setup, but bots continue playing.
 
 ## Build from source
 
@@ -37,6 +41,35 @@ adb shell am start -n com.fortemate.dicechess.pico/com.fortemate.picochess.platf
 ```
 
 Use **Watch bots** for a hands-free game. To see the settled rolls and moves, run `adb logcat -s DiceLab FortemateGame FortematePlay`.
+
+## Tabletop camera recovery (emulator only)
+
+Set up the view first, with downward pitch and no yaw or roll. Use one connected
+PICO emulator with the game in the foreground. From a shell with Python 3.9+,
+`adb` and `pico-cli` on PATH, run the guard before playing.
+
+```sh
+python3 tools/camera_guard.py
+# For an alternate build, append --package followed by its application ID.
+python3 -B -m unittest discover -s tools
+```
+
+The guard remembers the starting view. It watches for a fresh `RECENTER_CAMERA`
+event or a direct jump from that view to a level pose near the original position
+or origin. It waits for two identical readings, skips recording and background
+apps, and logs `VERIFIED` after checking the new pose. Stop it with Ctrl+C
+before changing the intended view. It also exits on a logged game end or process
+exit. No camera control runs in the APK.
+
+## Diagnosing dice retries
+
+`DiceLab` reports the number of consecutive stable comparisons and the final
+sample for each die in local tray coordinates, with the lift removed. A flat
+die has center Y near -0.0975. Face 0 means no face pointed sufficiently
+upwards. An empty reason list describes only the last comparison. All three
+dice must pass together for five consecutive comparisons. A timeout retries
+the complete roll, up to five attempts in total. In `Retry 2 / 1`, 2 is the
+turn number and 1 is the failed attempt.
 
 ## Updating locked dependencies
 

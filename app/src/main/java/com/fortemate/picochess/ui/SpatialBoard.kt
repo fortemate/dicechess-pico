@@ -10,7 +10,8 @@ import kotlinx.coroutines.delay
 class SpatialBoard {
     // Keep an identity parent in SpatialView space for inverse hit transforms.
     val origin = Entity()
-    private val root = Entity().also { origin.addChild(it) }
+    private val pair = Entity().also { origin.addChild(it) }
+    private val root = Entity().also { pair.addChild(it) }
     private val surface = Entity()
     private lateinit var converter: SpatialCoordinateSpaceConverter
     var input: ((String) -> Unit)? = null
@@ -213,17 +214,26 @@ class SpatialBoard {
         layer(ClassicMaterials.surface(classicTop()), FRAME_SIDE, -.004f, .008f, 0f)
     }
 
-    internal fun position(view: BoardView) {
-        root.move(Vector3(view.x, view.y, view.z))
+    internal fun position(mode: BoardMode, view: BoardView, tray: DiceTray) {
+        val pose = Placement(mode, view)
+        pair.move(Vector3(pose.x, pose.y, pose.z))
+        pair.components
+            .get<TransformComponent>()!!
+            .setQuaternion(Quat(0f, sin(pose.yaw / 2), 0f, cos(pose.yaw / 2)))
+        tray.notice.facePlayer(mode)
+        tray.root.move(Vector3(0f, pose.trayY, pose.separation / 2))
+        tray.root.components.get<TransformComponent>()!!.setScaleVector(Vector3(pose.trayScale))
+        root.move(Vector3(0f, pose.boardY, -pose.separation / 2))
         val angle = view.radians / 2
-        root.components.get<TransformComponent>()!!.setScaleVector(Vector3(view.scale))
+        root.components.get<TransformComponent>()!!.setScaleVector(Vector3(pose.boardScale))
         root.components
             .get<TransformComponent>()!!
             .setQuaternion(Quat(sin(angle), 0f, 0f, cos(angle)))
-        android.util.Log.i("FortematePlay", "VIEW|$view")
+        android.util.Log.i("FortematePlay", "VIEW|$view|$mode")
     }
 
-    fun setup(space: SpatialCoordinateSpaceConverter) {
+    fun setup(space: SpatialCoordinateSpaceConverter, tray: DiceTray) {
+        pair.addChild(tray.root)
         converter = space
         addFrame()
         surface.setName("board-surface")
