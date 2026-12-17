@@ -199,26 +199,14 @@ internal object Staunton {
         val points = mutableListOf<Point>()
         val normals = mutableListOf<Point>()
         val indices = mutableListOf<Int>()
-        fun point(i: Int, j: Int): Point {
-            val a = 2 * PI * j / sides
-            val r = rings[i]
-            return Point(
-                (r.offset + r.radius * cos(a)).toFloat(),
-                r.y.toFloat(),
-                (r.depth * sin(a)).toFloat()
-            )
-        }
+        fun point(i: Int, j: Int) = ringPoint(rings[i], j, sides)
         for (i in rings.indices) for (j in 0 until sides) {
             val p = point(i, j)
             val vertical = point(min(i + 1, rings.lastIndex), j) - point(max(i - 1, 0), j)
             val tangent = point(i, j + 1) - point(i, j - 1)
             normals += vertical.cross(tangent).unit()
             points += p
-            if (i > 0) {
-                val a = (i - 1) * sides + j
-                val b = (i - 1) * sides + (j + 1) % sides
-                indices.addAll(listOf(a, a + sides, b, b, a + sides, b + sides))
-            }
+            if (i > 0) indices.addAll(sideTriangles(i, j, sides))
         }
         for (top in listOf(false, true)) {
             val start = points.size
@@ -231,9 +219,27 @@ internal object Staunton {
                 normals += normal
                 val a = start + 1 + j
                 val b = start + 1 + (j + 1) % sides
-                indices.addAll(if (top) listOf(start, b, a) else listOf(start, a, b))
+                indices.addAll(capTriangle(top, start, a, b))
             }
         }
         return Shape(points, normals, indices)
+    }
+
+    private fun capTriangle(top: Boolean, start: Int, a: Int, b: Int) =
+        if (top) listOf(start, b, a) else listOf(start, a, b)
+
+    private fun sideTriangles(i: Int, j: Int, sides: Int): List<Int> {
+        val a = (i - 1) * sides + j
+        val b = (i - 1) * sides + (j + 1) % sides
+        return listOf(a, a + sides, b, b, a + sides, b + sides)
+    }
+
+    private fun ringPoint(r: Ring, j: Int, sides: Int): Point {
+        val a = 2 * PI * j / sides
+        return Point(
+            (r.offset + r.radius * cos(a)).toFloat(),
+            r.y.toFloat(),
+            (r.depth * sin(a)).toFloat()
+        )
     }
 }

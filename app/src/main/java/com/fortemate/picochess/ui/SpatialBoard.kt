@@ -44,8 +44,8 @@ class SpatialBoard {
         Entity().also { frame ->
             val sky = paint(.18f, .76f, 1f)
             for (sign in listOf(-1f, 1f)) {
-                frame.box(sky, .055f * sign, 0f, 0f, .009f, .005f, .118f)
-                frame.box(sky, 0f, 0f, .055f * sign, .118f, .005f, .009f)
+                frame.box(sky, .055f * sign, 0f, 0f, Vector3(.009f, .005f, .118f))
+                frame.box(sky, 0f, 0f, .055f * sign, Vector3(.118f, .005f, .009f))
             }
             root.addChild(frame)
         }
@@ -89,15 +89,15 @@ class SpatialBoard {
             marks[0].enabled = true
         }
         if (c.promotion != null) return
+        showOptions(c)
+    }
+
+    private fun showOptions(c: Choice) {
         var normal = 0
         var hits = 0
         for (s in c.options) {
             val dest = square(s)
-            val capture =
-                c.from != null &&
-                    (dest in tokens ||
-                        (tokens[square(c.from)]?.first?.uppercaseChar() == 'P' &&
-                            c.from[0] != s[0]))
+            val capture = isCapture(c.from, s, dest)
             val pool =
                 when {
                     capture -> captures
@@ -112,6 +112,13 @@ class SpatialBoard {
             pool[i].move(cell(dest, .003f))
             pool[i].enabled = true
         }
+    }
+
+    private fun isCapture(from: String?, target: String, dest: Int): Boolean {
+        if (from == null) return false
+        if (dest in tokens) return true
+        // En passant has an empty destination.
+        return tokens[square(from)]?.first?.uppercaseChar() == 'P' && from[0] != target[0]
     }
 
     private val pitch = CELL_PITCH
@@ -157,13 +164,13 @@ class SpatialBoard {
         x: Float,
         y: Float,
         z: Float,
-        w: Float,
-        h: Float,
-        d: Float,
+        size: Vector3,
         r: Float = .002f
     ) =
         part(
-            meshes.getOrPut("box $w $h $d $r") { MeshResource.createBox(Vector3(w, h, d), r) },
+            meshes.getOrPut("box ${size.x} ${size.y} ${size.z} $r") {
+                MeshResource.createBox(size, r)
+            },
             mat,
             x,
             y,
@@ -198,7 +205,7 @@ class SpatialBoard {
             thickness: Float,
             bevel: Float
         ) {
-            root.box(mat, 0f, y, 0f, side, thickness, side, bevel)
+            root.box(mat, 0f, y, 0f, Vector3(side, thickness, side), bevel)
         }
         val outer = FRAME_SIDE + .016f
         layer(rim, outer + .023f, -.038f, .066f, .022f)
@@ -231,7 +238,7 @@ class SpatialBoard {
         )
         root.addChild(surface)
         for (mat in listOf(gold, paint(1f, .27f, .04f))) {
-            val mark = root.box(mat, 0f, .002f, 0f, .119f, .004f, .119f, .001f)
+            val mark = root.box(mat, 0f, .002f, 0f, Vector3(.119f, .004f, .119f), .001f)
             mark.enabled = false
             marks.add(mark)
         }
@@ -262,6 +269,15 @@ class SpatialBoard {
         components.get<TransformComponent>()!!.setQuaternion(Quat(0f, sin(a / 2), 0f, cos(a / 2)))
     }
 
+    private fun Entity.rookDetails(body: PhysicallyBasedMaterial) {
+        disc(rim, .095f, .023f, .002f)
+        for (j in 0..5) {
+            val a = j * PI.toFloat() / 3
+            box(body, .029f * cos(a), .101f, -.029f * sin(a), Vector3(.016f, .017f, .018f))
+                .rotateY(a)
+        }
+    }
+
     private fun sculpt(c: Char): Entity {
         val body = if (c.isUpperCase()) light else dark
         val kind = c.uppercaseChar()
@@ -272,26 +288,19 @@ class SpatialBoard {
             disc(brass, .016f, if (kind == 'P') .032f else .0405f, .0035f)
             when (kind) {
                 'P' -> ball(body, .078f, .0235f)
-                'R' -> {
-                    disc(rim, .095f, .023f, .002f)
-                    for (j in 0..5) {
-                        val a = j * PI.toFloat() / 3
-                        box(body, .029f * cos(a), .101f, -.029f * sin(a), .016f, .017f, .018f)
-                            .rotateY(a)
-                    }
-                }
+                'R' -> rookDetails(body)
                 'N' -> {
                     part(carving('M'), body, 0f, 0f, 0f)
                     rotateY(if (c.isUpperCase()) .48f else PI.toFloat() + .48f)
                     for (sign in listOf(-1f, 1f)) {
                         ball(brass, .112f, .004f, .018f, .015f * sign)
                         ball(rim, .092f, .003f, .040f, .010f * sign)
-                        box(body, -.006f, .133f, .009f * sign, .011f, .023f, .008f, .003f)
+                        box(body, -.006f, .133f, .009f * sign, Vector3(.011f, .023f, .008f), .003f)
                     }
                 }
                 'B' -> {
                     ball(body, .142f, .008f)
-                    box(brass, 0f, .121f, .018f, .005f, .036f, .009f)
+                    box(brass, 0f, .121f, .018f, Vector3(.005f, .036f, .009f))
                         .components
                         .get<TransformComponent>()!!
                         .setQuaternion(Quat(0f, 0f, -.33f, .944f))
@@ -304,8 +313,8 @@ class SpatialBoard {
                     ball(body, .147f, .010f)
                 }
                 'K' -> {
-                    box(brass, 0f, .155f, 0f, .012f, .044f, .013f)
-                    box(brass, 0f, .161f, 0f, .040f, .012f, .013f)
+                    box(brass, 0f, .155f, 0f, Vector3(.012f, .044f, .013f))
+                    box(brass, 0f, .161f, 0f, Vector3(.040f, .012f, .013f))
                 }
             }
         }

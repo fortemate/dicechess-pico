@@ -36,19 +36,23 @@ class PlayerReplayTest {
                     turn = game.choose(turn.position, move)
                     moves++
                     states = turn.feedback(previous = active)
-                    for (i in active.indices) {
-                        if (active[i].state in listOf(DieState.USED, DieState.SELECTED))
-                            assertEquals(DieState.USED, states[i].state)
-                    }
-                    assertEquals(
-                        Engine.remainingDice(turn.position).sorted(),
-                        states.filter { it.state != DieState.USED }.map { it.face }.sorted()
-                    )
+                    assertSpentDice(active, states, turn)
                 }
                 if (turn.result != null) break
                 assertTrue("Game seed $seed exceeded turn limit", number < 300)
             }
         }
         println("Replay games=$games turns=$turns whiteMoves=$moves")
+    }
+
+    private fun assertSpentDice(active: List<Die>, states: List<Die>, turn: Turn) {
+        for (i in active.indices) {
+            if (active[i].state in listOf(DieState.USED, DieState.SELECTED))
+                assertEquals(DieState.USED, states[i].state)
+        }
+        assertEquals(
+            Engine.remainingDice(turn.position).sorted(),
+            states.filter { it.state != DieState.USED }.map { it.face }.sorted()
+        )
     }
 }
