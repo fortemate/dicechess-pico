@@ -104,3 +104,12 @@ configurations.all {
         exclude("androidx.compose.foundation", "foundation")
     }
 }
+
+// Keep the application dependency graph in the repository's root lockfile.
+dependencyLocking { lockFile = rootProject.layout.projectDirectory.file("gradle.lockfile") }
+
+configurations.configureEach {
+    if (name.endsWith("CompileClasspath") || name.endsWith("RuntimeClasspath")) {
+        resolutionStrategy.activateDependencyLocking()
+    }
+}

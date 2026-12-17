@@ -13,3 +13,9 @@ dependencies {
 tasks.withType<ScalaCompile>().configureEach {
     scalaCompileOptions.additionalParameters = listOf("-release:17", "-language:strictEquality", "-Yexplicit-nulls")
 }
+
+configurations.configureEach {
+    if (name == "compileClasspath" || name == "runtimeClasspath") {
+        resolutionStrategy.activateDependencyLocking()
+    }
+}
