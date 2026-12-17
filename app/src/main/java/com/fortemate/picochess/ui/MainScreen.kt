@@ -23,6 +23,9 @@ import com.pico.spatial.ui.foundation.gesture.detectSpatialPointerEvent
 import com.pico.spatial.ui.foundation.gesture.detectSpatialTapGesture
 import kotlinx.coroutines.*
 
+private const val MAIN_MENU = "Main menu"
+private const val GAME_TITLE = "Dice Chess"
+private const val BRAND_LABEL = "F O R T E M A T E     /     P I C O"
 private val ivory = Color(0xfffaf5e3)
 private val mint = Color(0xff86e0bd)
 private val amber = Color(0xffffbd72)
@@ -100,8 +103,8 @@ private fun MatchPanel(tray: DiceTray, board: SpatialBoard, back: () -> Unit) {
             Modifier.width(564.dp).height(1016.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            label("F O R T E M A T E     /     P I C O", 29, mint)
-            label("Dice Chess", 72)
+            label(BRAND_LABEL, 29, mint)
+            label(GAME_TITLE, 72)
             label("White   ·   Greedy", 39, if (active == 0) amber else ivory)
             label("Black   ·   Aggressive", 39, if (active == 1) amber else ivory)
             label(
@@ -166,7 +169,7 @@ private fun MatchPanel(tray: DiceTray, board: SpatialBoard, back: () -> Unit) {
                 Button(onClick = { seed++ }, modifier = Modifier.size(480.dp, 95.dp)) {
                     label("New match", 36)
                 }
-            Option("Main menu", 350) { back() }
+            Option(MAIN_MENU, 350) { back() }
         }
     }
 }
@@ -286,16 +289,18 @@ private fun PlayPanel(tray: DiceTray, board: SpatialBoard, back: () -> Unit) {
         val old = choice ?: return
         val (next, move) = old.pick(s)
         notice = null
-        if (move != null) {
-            Log.i("FortematePlay", "MOVE|$move")
-            choice = null
-            board.hints(null)
-            pending?.complete(move)
-        } else if (next !== old) {
-            update(next)
-        } else if (old.from != s && old.promotion == null) {
-            notice = "$s unavailable"
-            Log.i("FortematePlay", "UNAVAILABLE|$s")
+        when {
+            move != null -> {
+                Log.i("FortematePlay", "MOVE|$move")
+                choice = null
+                board.hints(null)
+                pending?.complete(move)
+            }
+            next !== old -> update(next)
+            old.from != s && old.promotion == null -> {
+                notice = "$s unavailable"
+                Log.i("FortematePlay", "UNAVAILABLE|$s")
+            }
         }
     }
     DisposableEffect(board) {
@@ -397,8 +402,8 @@ private fun PlayPanel(tray: DiceTray, board: SpatialBoard, back: () -> Unit) {
         Modifier.background(ink, RoundedCornerShape(54.dp)).padding(46.dp).size(590.dp, 1050.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        label("F O R T E M A T E     /     P I C O", 29, mint)
-        label("Dice Chess", 68)
+        label(BRAND_LABEL, 29, mint)
+        label(GAME_TITLE, 68)
         label("You  ·  White     /     Aggressive", 34, ivory)
         label(
             when {
@@ -452,30 +457,34 @@ private fun PlayPanel(tray: DiceTray, board: SpatialBoard, back: () -> Unit) {
                 }
             }
         Column(Modifier.height(320.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (c != null) {
-                for (row in c.options.drop(page * 8).take(8).chunked(4)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        for (item in row) Option(
-                            if (item.length > 4) item.takeLast(1).uppercase() else item,
-                            137
-                        ) {
-                            if (choice === c) select(item)
+            when {
+                c != null -> {
+                    for (row in c.options.drop(page * 8).take(8).chunked(4)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            for (item in row) Option(
+                                if (item.length > 4) item.takeLast(1).uppercase() else item,
+                                137
+                            ) {
+                                if (choice === c) select(item)
+                            }
                         }
                     }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (c.from != null || c.filterFace != null)
+                            Option("Back", 225) { if (choice === c) select("Back") }
+                        if (c.options.size > 8)
+                            Option("More", 225) { page = (page + 1) % ((c.options.size + 7) / 8) }
+                    }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (c.from != null || c.filterFace != null)
-                        Option("Back", 225) { if (choice === c) select("Back") }
-                    if (c.options.size > 8)
-                        Option("More", 225) { page = (page + 1) % ((c.options.size + 7) / 8) }
+                rollGate != null -> {
+                    val gate = rollGate
+                    Option("Roll dice") {
+                        confirmExit = false
+                        gate?.complete(Unit)
+                    }
                 }
-            } else if (rollGate != null) {
-                val gate = rollGate
-                Option("Roll dice") {
-                    confirmExit = false
-                    gate?.complete(Unit)
-                }
-            } else if (over) Option("Main menu") { back() }
+                over -> Option(MAIN_MENU) { back() }
+            }
         }
         label(
             if (confirmExit && !over) "Leave this game?"
@@ -539,7 +548,7 @@ private fun RulesPanel(back: () -> Unit) {
             label("Taking the king wins immediately.", 34, mint)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Option("Main menu", 288) { back() }
+            Option(MAIN_MENU, 288) { back() }
             Option(if (page == 0) "Next" else "Previous", 284) { page = 1 - page }
         }
     }
@@ -560,8 +569,8 @@ private fun Modes(tray: DiceTray, board: SpatialBoard) {
                     .size(564.dp, 950.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                label("F O R T E M A T E     /     P I C O", 29, mint)
-                label("Dice Chess", 72)
+                label(BRAND_LABEL, 29, mint)
+                label(GAME_TITLE, 72)
                 label("Roll three dice. Move the matching pieces. Capture the king.", 37)
                 Option("Play white") { mode = "player" }
                 Option("Watch bots") { mode = "auto" }

@@ -1,4 +1,5 @@
 [versions]
+scala = "3.10.1"
 spatialBom = "6.3.4"
 agp = "9.5.3"
 kotlin = "2.4.21"
@@ -14,6 +15,7 @@ appcompat = "1.8.0"
 spotless = "8.12.0"
 
 [libraries]
+scala-library = { module = "org.scala-lang:scala3-library_3", version.ref = "scala" }
 spatial-bom = { module = "com.pico.spatial:bom", version.ref = "spatialBom" }
 spatial-foundation = { group = "com.pico.spatial.foundation", name = "foundation" }
 spatial-core = { group = "com.pico.spatial.core", name = "core" }
