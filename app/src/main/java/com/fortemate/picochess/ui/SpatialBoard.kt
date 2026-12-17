@@ -354,6 +354,14 @@ class SpatialBoard {
         for ((i, token) in tokens.toMap()) if (board[i] != token.first) {
             detachTarget(i)
             tokens.remove(i)
+            // PICO can close shared resources when the last hit entity is destroyed.
+            // A same-kind capture (QxQ) removes both targets before adding the survivor.
+            val kind = token.first.uppercaseChar()
+            if (tokens.values.none { it.first.uppercaseChar() == kind }) {
+                meshes.remove("classic-$kind")
+                meshes.remove("classic-${kind.lowercaseChar()}")
+                targets.remove(kind)
+            }
             token.second.enabled = false
             spare.getOrPut(token.first) { mutableListOf() }.add(token.second)
         }
