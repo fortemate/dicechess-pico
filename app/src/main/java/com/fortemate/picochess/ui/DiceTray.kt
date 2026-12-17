@@ -7,6 +7,8 @@ import com.pico.spatial.core.math.*
 import kotlin.math.*
 import kotlin.random.Random
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class DiceTray {
     private val lift = -.508f
@@ -83,7 +85,11 @@ class DiceTray {
         }
     }
 
+    internal lateinit var notice: TrayNotice
+        private set
+
     fun setup() {
+        notice = TrayNotice(root, lift)
         val teal = ClassicMaterials.surface(ClassicMaterials.felt(), .97f)
         val wood = ClassicMaterials.surface(ClassicMaterials.wood(0xff743d24.toInt(), 9))
         fun slab(
@@ -115,7 +121,7 @@ class DiceTray {
         val cube = MeshResource.createBox(size, .011f)
         val dot = MeshResource.createSphere(.008f)
         val ink = material(.058f, .022f, .013f)
-        val patterns = listOf("4", "08", "048", "0268", "02468", "023568")
+        val preview = listOf(ChessFace.KNIGHT, ChessFace.KING, ChessFace.QUEEN)
         for (i in 0..2) {
             val body = material(1f, 1f, 1f).apply { setBaseColor(colors[i]) }
             bodies.add(body)
@@ -124,31 +130,20 @@ class DiceTray {
             die.components.set(InteractableComponent())
             die.components.set(HoverEffectComponent())
             dice.add(die)
-            for ((face, pattern) in patterns.withIndex()) for (c in pattern) {
-                val k = c.digitToInt()
-                val a = (k % 3 - 1) * .028f
-                val b = (k / 3 - 1) * .028f
-                val r = .048f
-                val p =
-                    when (face + 1) {
-                        1 -> Vector3(a, r, b)
-                        2 -> Vector3(a, b, r)
-                        3 -> Vector3(r, b, a)
-                        4 -> Vector3(-r, b, a)
-                        5 -> Vector3(a, b, -r)
-                        else -> Vector3(a, -r, b)
-                    }
-                die.place(dot, ink, p)
+            for (face in ChessFace.entries) for (pip in face.pips) {
+                die.place(dot, ink, face.dotPosition(pip))
             }
+            val q = preview[i].rotation
+            val front = Quat(-.70710677f, 0f, 0f, .70710677f)
+            die.components
+                .get<TransformComponent>()!!
+                .setQuaternion(front * Quat(-q.x, -q.y, -q.z, q.w))
         }
     }
 
     private fun up(die: Entity): Int {
         val q = die.components.get<TransformComponent>()!!.quaternion
-        val x = q.rotateVector(Vector3(1f, 0f, 0f)).y
-        val y = q.rotateVector(Vector3(0f, 1f, 0f)).y
-        val z = q.rotateVector(Vector3(0f, 0f, 1f)).y
-        return listOf(y, z, x, -x, -z, -y).indexOfFirst { it > .985f } + 1
+        return ChessFace.entries.indexOfFirst { q.rotateVector(it.normal).y > .985f } + 1
     }
 
     // Uniform initial rotation. No face values are chosen here.
@@ -159,13 +154,26 @@ class DiceTray {
         return Quat(sqrt(1 - u) * sin(a), sqrt(1 - u) * cos(a), sqrt(u) * sin(b), sqrt(u) * cos(b))
     }
 
-    suspend fun roll(): List<Int>? {
+    private val physics = Mutex()
+
+    // Moving a dynamic body through its parent can change a roll or a settled face.
+    internal suspend fun place(change: () -> Unit) = physics.withLock { change() }
+
+    suspend fun roll(): List<Int>? =
+        physics.withLock {
+            try {
+                simulate()
+            } finally {
+                for (die in dice) {
+                    die.components.remove(PhysicsVelocityComponent::class.java)
+                    die.components.remove(RigidBodyComponent::class.java)
+                }
+            }
+        }
+
+    private suspend fun simulate(): List<Int>? {
         check(dice.size == 3)
         feedback(emptyList())
-        for (die in dice) {
-            die.components.remove(PhysicsVelocityComponent::class.java)
-            die.components.remove(RigidBodyComponent::class.java)
-        }
         delay(65)
         for ((i, die) in dice.withIndex()) {
             val transform = die.components.get<TransformComponent>()!!
@@ -174,7 +182,10 @@ class DiceTray {
         }
         delay(160)
         val heights = dice.map { it.components.get<TransformComponent>()!!.position.y - lift }
-        if (heights.any { it < .08f }) return null
+        if (heights.any { it < .08f }) {
+            android.util.Log.w("DiceLab", "Launch below threshold: $heights")
+            return null
+        }
         android.util.Log.i("DiceLab", "launch=$heights")
         fun spin() = (10 + Random.nextFloat() * 17) * (if (Random.nextBoolean()) 1 else -1)
         for ((i, die) in dice.withIndex()) {
@@ -203,36 +214,33 @@ class DiceTray {
         val flight = dice.map { it.components.get<TransformComponent>()!!.position.y - lift }
         android.util.Log.i("DiceLab", "flight=$flight")
         delay(335)
-        var previous = emptyList<Pair<Int, Vector3>>()
+        var previous = emptyList<DieSample>()
         var stable = 0
-        repeat(55) {
+        val sampleLimit = 55
+        val required = 5
+        repeat(sampleLimit) { step ->
             delay(80)
             val sample =
                 dice.map { die ->
                     val p = die.components.get<TransformComponent>()!!.position
-                    up(die) to Vector3(p.x, p.y, p.z)
+                    DieSample(up(die), p.x, p.y - lift, p.z)
                 }
-            val resting =
-                sample.indices.all { i ->
-                    val (face, p) = sample[i]
-                    val old = previous.getOrNull(i) ?: return@all false
-                    face != 0 &&
-                        kotlin.math.abs(p.x) < .49f &&
-                        kotlin.math.abs(p.z) < .27f &&
-                        face == old.first &&
-                        kotlin.math.abs(p.y - lift + .0975f) < .003f &&
-                        kotlin.math.abs(p.x - old.second.x) < .0006f &&
-                        kotlin.math.abs(p.z - old.second.z) < .0006f
-                }
+            val resting = sample.indices.all { sample[it].restingAfter(previous.getOrNull(it)) }
             stable = if (resting) stable + 1 else 0
+            if (step == sampleLimit - 1 && stable < required) {
+                val details =
+                    sample.mapIndexed { i, die ->
+                        "die[$i]=$die reasons=${die.diagnosis(previous.getOrNull(i))}"
+                    }
+                android.util.Log.w("DiceLab", "Unsettled: stable=$stable/$required $details")
+            }
             previous = sample
-            if (stable >= 5) {
-                val faces = sample.map { it.first }
+            if (stable >= required) {
+                val faces = sample.map { it.face }
                 android.util.Log.i("DiceLab", "settled=$faces")
                 return faces
             }
         }
-        android.util.Log.w("DiceLab", "Unsettled: $previous")
         return null
     }
 }
