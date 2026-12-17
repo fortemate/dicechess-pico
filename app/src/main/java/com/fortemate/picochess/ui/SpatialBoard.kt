@@ -26,10 +26,9 @@ class SpatialBoard {
     internal fun hit(entity: Entity?, position: Vector3): String? {
         if (adjusting || entity == null) return null
         if (entity != surface) {
-            // Resolve against the live layout, including captures and pooled pieces.
-            val owner = entity.getParent()
-            val i = tokens.entries.firstOrNull { it.value.second == owner }?.key ?: return null
-            return "${'a' + i % 8}${8 - i / 8}"
+            // A delayed event must never follow a reused model to a different square.
+            val i = activeTargets.entries.firstOrNull { it.value === entity }?.key ?: return null
+            return squareName(i)
         }
         val point =
             converter.convertPosition(
@@ -220,6 +219,7 @@ class SpatialBoard {
     fun setup(space: SpatialCoordinateSpaceConverter) {
         converter = space
         addFrame()
+        surface.setName("board-surface")
         surface.move(Vector3(0f, -.006f, 0f))
         surface.components.set(InteractableComponent())
         surface.components.set(
@@ -269,15 +269,6 @@ class SpatialBoard {
         root.addChild(p)
         p.components.get<TransformComponent>()!!.setScaleVector(pieceScale())
         with(p) {
-            val target =
-                targets.getOrPut(kind) {
-                    ShapeResource.createConvexMesh(carving(kind.lowercaseChar()))
-                }
-            part(carving(kind), body, 0f, 0f, 0f).apply {
-                components.set(CollisionComponent(listOf(target), PhysicsMaterialResource()))
-                components.set(InteractableComponent())
-                components.set(HoverEffectComponent())
-            }
             disc(brass, .016f, if (kind == 'P') .032f else .0405f, .0035f)
             when (kind) {
                 'P' -> ball(body, .078f, .0235f)
@@ -321,6 +312,37 @@ class SpatialBoard {
         return p
     }
 
+    // Pool the decorative parts and reuse meshes, but give each occupation
+    // of a square a new interactive entity, even when the same pawn returns.
+    private val activeTargets = mutableMapOf<Int, Entity>()
+
+    private fun squareName(i: Int) = "${'a' + i % 8}${8 - i / 8}"
+
+    private fun attachTarget(i: Int, c: Char, parent: Entity) {
+        val kind = c.uppercaseChar()
+        val target =
+            targets.getOrPut(kind) { ShapeResource.createConvexMesh(carving(kind.lowercaseChar())) }
+        val body = if (c.isUpperCase()) light else dark
+        val name = "piece-$c-${squareName(i)}"
+        parent.setName(name)
+        activeTargets[i] =
+            parent.part(carving(kind), body, 0f, 0f, 0f).apply {
+                setName("$name-hit")
+                components.set(CollisionComponent(listOf(target), PhysicsMaterialResource()))
+                components.set(InteractableComponent())
+                components.set(HoverEffectComponent())
+            }
+    }
+
+    private fun detachTarget(i: Int) {
+        val target = checkNotNull(activeTargets.remove(i))
+        target.components.remove(HoverEffectComponent::class.java)
+        target.components.remove(InteractableComponent::class.java)
+        target.components.remove(CollisionComponent::class.java)
+        target.removeFromParent()
+        target.destroy()
+    }
+
     fun reset() {
         preview(null)
         hints(null)
@@ -330,6 +352,7 @@ class SpatialBoard {
 
     private fun sync(board: Map<Int, Char>) {
         for ((i, token) in tokens.toMap()) if (board[i] != token.first) {
+            detachTarget(i)
             tokens.remove(i)
             token.second.enabled = false
             spare.getOrPut(token.first) { mutableListOf() }.add(token.second)
@@ -337,9 +360,11 @@ class SpatialBoard {
         for ((i, c) in board) if (i !in tokens) {
             val e = spare[c]?.removeLastOrNull() ?: sculpt(c)
             e.move(cell(i))
+            attachTarget(i, c, e)
             e.enabled = true
             tokens[i] = c to e
         }
+        check(activeTargets.keys == board.keys)
         check(tokens.mapValues { it.value.first } == board)
     }
 
