@@ -42,6 +42,25 @@ adb shell am start -n com.fortemate.dicechess.pico/com.fortemate.picochess.platf
 
 Use **Watch bots** for a hands-free game. To see the settled rolls and moves, run `adb logcat -s DiceLab FortemateGame FortematePlay`.
 
+## Tabletop camera recovery (emulator only)
+
+Set up the view first, with downward pitch and no yaw or roll. Use one connected
+PICO emulator with the game in the foreground. From a shell with Python 3.9+,
+`adb` and `pico-cli` on PATH, run the guard before playing.
+
+```sh
+python3 tools/camera_guard.py
+# For an alternate build, append --package followed by its application ID.
+python3 -B -m unittest discover -s tools
+```
+
+The guard remembers the starting view. It watches for a fresh `RECENTER_CAMERA`
+event or a direct jump from that view to a level pose near the original position
+or origin. It waits for two identical readings, skips recording and background
+apps, and logs `VERIFIED` after checking the new pose. Stop it with Ctrl+C
+before changing the intended view. It also exits on a logged game end or process
+exit. No camera control runs in the APK.
+
 ## Diagnosing dice retries
 
 `DiceLab` reports the number of consecutive stable comparisons and the final
