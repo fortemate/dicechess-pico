@@ -18,4 +18,4 @@ ci-cd:
 dependencies:
   - head-branch: ['^dependabot/']
   - changed-files:
-      - any-glob-to-any-file: ['gradle/**', 'upstream/dicechess-engine', '**/*.gradle.kts']
+      - any-glob-to-any-file: ['gradle/**', '**/*.gradle.kts']

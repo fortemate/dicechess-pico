@@ -1,4 +1,5 @@
 [versions]
+dicechess = "0.19.3"
 scala = "3.10.1"
 spatialBom = "6.3.4"
 agp = "9.5.3"
@@ -15,6 +16,7 @@ appcompat = "1.8.0"
 spotless = "8.12.0"
 
 [libraries]
+dicechess-engine = { module = "com.fortemate:dicechess-engine_3", version.ref = "dicechess" }
 scala-library = { module = "org.scala-lang:scala3-library_3", version.ref = "scala" }
 spatial-bom = { module = "com.pico.spatial:bom", version.ref = "spatialBom" }
 spatial-foundation = { group = "com.pico.spatial.foundation", name = "foundation" }

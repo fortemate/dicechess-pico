@@ -29,18 +29,18 @@ Adjust size (80–115%), distance (15 cm closer to 10 cm farther than the origin
 Use JDK 17, Git, Android SDK Platform 37.1 and Android SDK Build-Tools 37.0.0. Set ANDROID_HOME to your SDK directory and start an arm64 PICO emulator. Review the [PICO SDK terms](https://developer.picoxr.com/document/distribute/sdk-license-terms/) before resolving the SDK dependencies. Gradle downloads the dependencies on the first build.
 
 ```sh
-git clone --recurse-submodules https://github.com/fortemate/dicechess-pico.git
+git clone https://github.com/fortemate/dicechess-pico.git
 cd dicechess-pico
 ./gradlew :app:spotlessCheck :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -n com.fortemate.dicechess.pico/com.fortemate.picochess.platform.LaunchActivity
 ```
 
-For an existing checkout run `git submodule update --init` after switching revisions. Use **Watch bots** for a hands-free game. To see the settled rolls and moves, run `adb logcat -s DiceLab FortemateGame FortematePlay`.
+Use **Watch bots** for a hands-free game. To see the settled rolls and moves, run `adb logcat -s DiceLab FortemateGame FortematePlay`.
 
 ## Checking toolchain upgrades
 
-Android CI builds both debug and minified release APKs. CodeQL checks GitHub Actions and traces Kotlin compilation with the engine submodule initialized. A buildless Java scan cannot check the Kotlin app. Keep the Kotlin compiler within the [CodeQL extractor's supported range](https://codeql.github.com/docs/codeql-overview/supported-languages-and-frameworks/) when updating the [Gradle and AGP versions](https://kotlinlang.org/docs/gradle-configure-project.html).
+Android CI builds both debug and minified release APKs. CodeQL checks GitHub Actions and traces Kotlin compilation. A buildless Java scan cannot check the Kotlin app. Keep the Kotlin compiler within the [CodeQL extractor's supported range](https://codeql.github.com/docs/codeql-overview/supported-languages-and-frameworks/) when updating the [Gradle and AGP versions](https://kotlinlang.org/docs/gradle-configure-project.html).
 
 After changing the toolchain, run a bot match in both debug and a locally signed, minified release build in the PICO emulator. Launching the menu alone does not initialize the Scala engine. R8 must preserve Scala 3 lazy backing fields looked up by name. With Spatial SDK 6.3.4, Lifecycle ViewModel Compose 2.11.x crashes on first composition because the spatial host lacks `LocalHostDefaultProvider`. Recheck this constraint when upgrading PICO.
 
@@ -48,7 +48,7 @@ Compare the three settled faces with each logged roll and replay the trace again
 
 ## What runs where
 
-- The [existing Dice Chess engine](https://github.com/fortemate/dicechess-engine) supplies the rules and bots. The engine module builds a pinned public revision and exposes a small Scala bridge to Kotlin.
+- The [existing Dice Chess engine](https://github.com/fortemate/dicechess-engine) supplies the rules and bots. The local `:engine` module exposes a small Scala bridge to Kotlin. Gradle resolves `com.fortemate:dicechess-engine_3` and its transitive rules library from Maven Central. Update the engine version in [the version catalog](gradle/libs.versions.toml).
 - The PICO client creates the board and pieces from geometry, simulates three dice in a tray and reads their upper faces once they settle. The bot seed controls tie breaking. Physics can produce a different game each run.
 - Each piece has a convex input target that follows its position. A shared surface under the pieces maps other taps into board coordinates. Thanks to the PICO developer community for suggesting this approach.
 
