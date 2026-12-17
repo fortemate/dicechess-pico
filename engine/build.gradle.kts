@@ -20,7 +20,7 @@ sourceSets.main {
     scala.exclude("OnnxEvalSearch.scala", "OnnxExpectimaxSearch.scala")
 }
 
-dependencies { implementation("org.scala-lang:scala3-library_3:3.10.1") }
+dependencies { implementation(libs.scala.library) }
 
 tasks.withType<ScalaCompile>().configureEach {
     scalaCompileOptions.additionalParameters = listOf("-release:17", "-language:strictEquality", "-Yexplicit-nulls")
