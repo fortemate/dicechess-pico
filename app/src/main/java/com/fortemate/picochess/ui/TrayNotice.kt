@@ -53,7 +53,7 @@ internal class TrayNotice(parent: Entity, lift: Float) {
             android.util.Log.i("DiceLab", "Showing retry notice")
             shownAt = SystemClock.elapsedRealtime()
         } else {
-            if (!sign.enabled) return
+            if (!sign.selfEnabled) return
             delay((2000L - (SystemClock.elapsedRealtime() - shownAt)).coerceAtLeast(0))
         }
         val start = alpha
