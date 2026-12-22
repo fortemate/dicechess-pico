@@ -53,7 +53,13 @@ PICO emulator with the game in the foreground. From a shell with Python 3.9+,
 ```sh
 python3 tools/camera_guard.py
 # For an alternate build, append --package followed by its application ID.
-python3 -B -m unittest discover -s tools
+```
+
+Android CI runs the camera recovery tests before the Gradle build. To run the
+same tests locally from the repository root, you only need Python 3.9+.
+
+```sh
+(cd tools && python3 -B -m unittest -v test_camera_guard)
 ```
 
 The guard remembers the starting view. It watches for a fresh `RECENTER_CAMERA`
