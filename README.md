@@ -8,6 +8,8 @@ This is Fortemate’s Kotlin prototype for the PICO Space Program. You can play 
 
 ## Play
 
+Testing on a PICO headset? Follow the [10–15 minute playtest](docs/headset-playtest.md) and send us your observations.
+
 Read the [board coordinates](docs/coordinates.png) from White’s side. Files run from a to h left to right, and ranks run from 1 to 8 from near to far. Both pairs of opposite edges show the same labels.
 
 Open **How to play** for a two-page guide. Select **Play white**, then tap any die in the tray or press **Roll dice**. Match the dots on a die to the number on a card. The large symbol shows which piece it controls. Ready cards have a mint border, selected cards turn gold, blocked cards dim, and used cards also shrink. Tap a ready die in the tray or on the panel to highlight its playable pieces. You can also select a highlighted piece directly. It lifts, and the matching die turns gold. Mint dots show open destinations and coral circles show captures. Tap anywhere on the destination square to move or **Back** to clear the selection. The side panel offers the same choices.
