@@ -53,6 +53,8 @@ jobs:
       - name: Inspect the full project
         uses: JetBrains/qodana-action@190c8a80ad0bd07a33eab63aa7f0c2f36ce6c623 # v2026.3.4
         with:
+          # Qodana 2026.3 knows AGP through 9.4. Use AGP's declared model compatibility.
+          args: --property=gradle.ide.support.future.agp.versions=true
           pr-mode: false
           post-pr-comment: false
           use-annotations: false

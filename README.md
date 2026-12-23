@@ -55,8 +55,13 @@ Qodana Community for Android runs separately on pull requests, pushes to
 `qodana.recommended` profile in [qodana.yaml](qodana.yaml). Download
 `qodana-report` from the workflow run within 14 days to inspect the SARIF file.
 Findings are advisory. A failed scan or a missing report fails the job.
-To reproduce the scan locally, run `qodana scan` with Docker and the Qodana CLI.
-No Qodana Cloud token is required.
+Qodana 2026.3 needs experimental support for AGP 9.5.3. To reproduce the scan
+locally with Docker and the Qodana CLI, run the following command. No Qodana
+Cloud token is required.
+
+```sh
+qodana scan --property=gradle.ide.support.future.agp.versions=true
+```
 
 ## Tabletop camera recovery (emulator only)
 
