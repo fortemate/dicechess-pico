@@ -37,12 +37,31 @@ Use JDK 17, Git, Android SDK Platform 37.1 and Android SDK Build-Tools 37.0.0. S
 ```sh
 git clone https://github.com/fortemate/dicechess-pico.git
 cd dicechess-pico
-./gradlew :app:spotlessCheck :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease
+./gradlew :app:spotlessCheck :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:lintDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -n com.fortemate.dicechess.pico/com.fortemate.picochess.platform.LaunchActivity
 ```
 
 Use **Watch bots** for a hands-free game. To see the settled rolls and moves, run `adb logcat -s DiceLab FortemateGame FortematePlay`.
+
+## Code quality
+
+Run `./gradlew :app:lintDebug` to check the Android app locally. Open
+`app/build/reports/lint-results-debug.html` to review the findings. Android CI
+keeps the `android-lint` artifact for 14 days, including when lint reports errors.
+
+Qodana Community for Android runs separately on pull requests, pushes to
+`main` and manual Android CI runs. It scans the full project using the
+`qodana.recommended` profile in [qodana.yaml](qodana.yaml). Download
+`qodana-report` from the workflow run within 14 days to inspect the SARIF file.
+Findings are advisory. A failed scan or a missing report fails the job.
+Qodana 2026.3 needs experimental support for AGP 9.5.3. To reproduce the scan
+locally with Docker and the Qodana CLI, run the following command. No Qodana
+Cloud token is required.
+
+```sh
+qodana scan --property=gradle.ide.support.future.agp.versions=true
+```
 
 ## Tabletop camera recovery (emulator only)
 
