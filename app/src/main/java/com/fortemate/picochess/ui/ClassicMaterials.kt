@@ -2,6 +2,8 @@ package com.fortemate.picochess.ui
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.withRotation
 import com.pico.spatial.core.ecs.resource.*
 import com.pico.spatial.core.math.Color4
 import kotlin.math.*
@@ -57,7 +59,7 @@ internal object ClassicMaterials {
     fun squares(): Bitmap {
         val step = 128
         val side = 8 * step
-        val result = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+        val result = createBitmap(side, side)
         val canvas = android.graphics.Canvas(result)
         val maple = wood(0xfff0d7a4.toInt(), 14, .73f, side, side)
         val walnut = wood(0xff915333.toInt(), 32, 1.15f, side, side)
@@ -65,13 +67,11 @@ internal object ClassicMaterials {
             val x = col * step
             val y = row * step
             val src = android.graphics.Rect(x, y, x + step, y + step)
-            canvas.save()
             if ((row + col) % 2 == 0) canvas.drawBitmap(maple, src, src, null)
-            else {
-                canvas.rotate(90f, x + step / 2f, y + step / 2f)
-                canvas.drawBitmap(walnut, src, src, null)
-            }
-            canvas.restore()
+            else
+                canvas.withRotation(90f, x + step / 2f, y + step / 2f) {
+                    drawBitmap(walnut, src, src, null)
+                }
         }
         return result
     }
