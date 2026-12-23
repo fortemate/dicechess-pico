@@ -5,6 +5,7 @@ import com.pico.spatial.core.ecs.*
 import com.pico.spatial.core.ecs.resource.*
 import com.pico.spatial.core.math.*
 import kotlin.math.*
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 
 class SpatialBoard {
@@ -436,7 +437,7 @@ class SpatialBoard {
                         a.z + (b.z - a.z) * u
                     )
                 )
-                delay(22)
+                delay(22.milliseconds)
             }
         } finally {
             victim?.setScaleVector(pieceScale())

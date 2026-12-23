@@ -78,9 +78,9 @@ class PlayerGame(seed: Long) {
         return snapshot()
     }
 
-    fun legal() = if (waiting) rolled.legalMoves().toList() else emptyList()
+    fun legal(): List<String> = if (waiting) rolled.legalMoves().toList() else emptyList()
 
-    fun remaining() = if (waiting) Engine.remainingDice(state).toList() else emptyList()
+    fun remaining(): List<Int> = if (waiting) Engine.remainingDice(state).toList() else emptyList()
 
     fun choose(before: String, move: String): Turn {
         check(waiting && before == state)

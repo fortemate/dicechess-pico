@@ -23,23 +23,24 @@ internal object Staunton {
 
     data class Shape(val vertices: List<Point>, val normals: List<Point>, val indices: List<Int>)
 
-    fun body(kind: Char): Shape {
-        val foot =
-            listOf(
-                Ring(0, 39),
-                Ring(2, 43),
-                Ring(5, 45),
-                Ring(9, 45),
-                Ring(12, 43),
-                Ring(14, 39),
-                Ring(16, 38),
-                Ring(18, 40),
-                Ring(21, 40),
-                Ring(24, 37),
-                Ring(27, 31),
-                Ring(29, 30)
-            )
-        val stem =
+    private val baseRings =
+        listOf(
+            Ring(0, 39),
+            Ring(2, 43),
+            Ring(5, 45),
+            Ring(9, 45),
+            Ring(12, 43),
+            Ring(14, 39),
+            Ring(16, 38),
+            Ring(18, 40),
+            Ring(21, 40),
+            Ring(24, 37),
+            Ring(27, 31),
+            Ring(29, 30)
+        )
+
+    private val bishopStem =
+        baseRings +
             listOf(
                 Ring(31, 32),
                 Ring(34, 32),
@@ -48,13 +49,13 @@ internal object Staunton {
                 Ring(47, 19),
                 Ring(58, 15),
                 Ring(70, 14),
-                Ring(78, 16),
-                Ring(81, 20),
-                Ring(83, 27),
-                Ring(86, 30),
-                Ring(89, 29),
-                Ring(91, 23)
+                Ring(78, 16)
             )
+
+    private val royalStem =
+        bishopStem + listOf(Ring(81, 20), Ring(83, 27), Ring(86, 30), Ring(89, 29), Ring(91, 23))
+
+    fun body(kind: Char): Shape {
         val rings =
             when (kind) {
                 'P' ->
@@ -78,7 +79,7 @@ internal object Staunton {
                         Ring(59, 11)
                     )
                 'R' ->
-                    foot +
+                    baseRings +
                         listOf(
                             Ring(34, 30),
                             Ring(39, 28),
@@ -93,8 +94,7 @@ internal object Staunton {
                             Ring(95, 34)
                         )
                 'B' ->
-                    foot +
-                        stem.dropLast(5) +
+                    bishopStem +
                         listOf(
                             Ring(80, 26),
                             Ring(84, 28),
@@ -110,8 +110,7 @@ internal object Staunton {
                             Ring(140, 4)
                         )
                 'Q' ->
-                    foot +
-                        stem +
+                    royalStem +
                         listOf(
                             Ring(94, 20),
                             Ring(98, 20),
@@ -128,8 +127,7 @@ internal object Staunton {
                             Ring(138, 11)
                         )
                 'K' ->
-                    foot +
-                        stem +
+                    royalStem +
                         listOf(
                             Ring(94, 19),
                             Ring(98, 19),
@@ -146,9 +144,11 @@ internal object Staunton {
                             Ring(138, 9)
                         )
                 'N' ->
-                    foot +
-                        listOf(Ring(32, 34), Ring(36, 36), Ring(40, 33)) +
+                    baseRings +
                         listOf(
+                            Ring(32, 34),
+                            Ring(36, 36),
+                            Ring(40, 33),
                             Ring(42, 31, 0, 22),
                             Ring(51, 29, -5, 20),
                             Ring(64, 24, -10, 17),

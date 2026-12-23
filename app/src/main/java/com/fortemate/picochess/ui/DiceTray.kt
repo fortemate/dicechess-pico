@@ -6,6 +6,7 @@ import com.pico.spatial.core.ecs.simulation.*
 import com.pico.spatial.core.math.*
 import kotlin.math.*
 import kotlin.random.Random
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -174,13 +175,13 @@ class DiceTray {
     private suspend fun simulate(): List<Int>? {
         check(dice.size == 3)
         feedback(emptyList())
-        delay(65)
+        delay(65.milliseconds)
         for ((i, die) in dice.withIndex()) {
             val transform = die.components.get<TransformComponent>()!!
             transform.setPosition(Vector3((i - 1) * .29f, .095f + lift, .11f))
             transform.setQuaternion(orientation())
         }
-        delay(160)
+        delay(160.milliseconds)
         val heights = dice.map { it.components.get<TransformComponent>()!!.position.y - lift }
         if (heights.any { it < .08f }) {
             android.util.Log.w("DiceLab", "Launch below threshold: $heights")
@@ -210,16 +211,16 @@ class DiceTray {
             )
         }
         // A face only counts after the die rests on the felt, away from a tilted edge.
-        delay(115)
+        delay(115.milliseconds)
         val flight = dice.map { it.components.get<TransformComponent>()!!.position.y - lift }
         android.util.Log.i("DiceLab", "flight=$flight")
-        delay(335)
+        delay(335.milliseconds)
         var previous = emptyList<DieSample>()
         var stable = 0
         val sampleLimit = 55
         val required = 5
         repeat(sampleLimit) { step ->
-            delay(80)
+            delay(80.milliseconds)
             val sample =
                 dice.map { die ->
                     val p = die.components.get<TransformComponent>()!!.position

@@ -12,6 +12,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.edit
 import com.pico.spatial.core.ecs.TransformComponent
 import com.pico.spatial.core.math.Quat
 import com.pico.spatial.core.math.Vector3
@@ -23,6 +24,8 @@ import com.pico.spatial.ui.foundation.gesture.detectSpatialPointerEvent
 import com.pico.spatial.ui.foundation.gesture.detectSpatialTapGesture
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.*
 
 private const val MAIN_MENU = "Main menu"
@@ -36,13 +39,13 @@ private val amber = Color(0xffffbd72)
 private val ink = Color(0xff11232b)
 
 @Composable
-private fun label(s: String, n: Int, c: Color = ivory) {
+private fun Label(s: String, n: Int, c: Color = ivory) {
     Text(text = s, fontSize = n.sp, color = c)
 }
 
 @Composable
 private fun MatchPanel(tray: DiceTray, board: SpatialBoard, back: () -> Unit) {
-    var seed by remember { mutableStateOf(42L) }
+    var seed by remember { mutableLongStateOf(42L) }
     var history by remember(seed) { mutableStateOf(listOf<Turn>()) }
     var failure by remember(seed) { mutableStateOf("") }
     var retrying by remember(seed) { mutableStateOf(false) }
@@ -53,7 +56,7 @@ private fun MatchPanel(tray: DiceTray, board: SpatialBoard, back: () -> Unit) {
     LaunchedEffect(seed) {
         try {
             board.reset()
-            Log.i("FortemateGame", "BEGIN|" + seed)
+            Log.i("FortemateGame", "BEGIN|$seed")
             val game = withContext(Dispatchers.Default) { Match(seed) }
             while (isActive) {
                 val number = history.size + 1
@@ -70,10 +73,10 @@ private fun MatchPanel(tray: DiceTray, board: SpatialBoard, back: () -> Unit) {
                     history = previous + frame
                 }
                 if (next.result != null) {
-                    Log.i("FortemateGame", "DONE|" + seed + "|" + next.index + "|" + next.result)
+                    Log.i("FortemateGame", "DONE|$seed|${next.index}|${next.result}")
                     break
                 }
-                delay(540)
+                delay(540.milliseconds)
             }
         } catch (e: CancellationException) {
             throw e
@@ -92,21 +95,21 @@ private fun MatchPanel(tray: DiceTray, board: SpatialBoard, back: () -> Unit) {
             Modifier.width(564.dp).height(1016.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            label(BRAND_LABEL, 29, mint)
-            label(GAME_TITLE, 72)
-            label("White   ·   Greedy", 39, if (active == 0) amber else ivory)
-            label("Black   ·   Aggressive", 39, if (active == 1) amber else ivory)
+            Label(BRAND_LABEL, 29, mint)
+            Label(GAME_TITLE, 72)
+            Label("White   ·   Greedy", 39, if (active == 0) amber else ivory)
+            Label("Black   ·   Aggressive", 39, if (active == 1) amber else ivory)
             if (retrying) {
                 Column {
-                    label(RETRY_HINT, 49, amber)
-                    label(RETRY_REASON, 34, ivory)
+                    Label(RETRY_HINT, 49, amber)
+                    Label(RETRY_REASON, 34, ivory)
                 }
-            } else label(matchStatus(t, failure, rolling, history.size), 58, mint)
+            } else Label(matchStatus(t, failure, rolling, history.size), 58, mint)
             DieCards(if (rolling) emptyList() else matchDice)
             MatchHistory(history, t)
             if (t.result != null || failure.isNotEmpty())
                 Button(onClick = { seed++ }, modifier = Modifier.size(480.dp, 95.dp)) {
-                    label("New match", 36)
+                    Label("New match", 36)
                 }
             Option(MAIN_MENU, 350) { back() }
         }
@@ -140,19 +143,19 @@ private suspend fun showMatchFrames(
             ),
             dice
         )
-        if (i < next.moves.size) delay(180)
+        if (i < next.moves.size) delay(180.milliseconds)
     }
 }
 
 private fun matchStatus(t: Turn, failure: String, rolling: Boolean, completed: Int): String =
-    if (failure.isNotEmpty()) failure
-    else
+    failure.ifEmpty {
         when (t.result) {
             null -> if (rolling) "Roll  " + (completed + 1) else "Turn " + t.index
             0 -> "White wins"
             1 -> "Black wins"
             else -> "Draw"
         }
+    }
 
 private val dieColors = listOf(ivory, Color(0xffcee6d3), Color(0xffffba8c))
 
@@ -167,7 +170,7 @@ private fun DieCards(dice: List<Die>, onSelect: ((Int) -> Unit)? = null) {
                 else target.clickable { onSelect(slot) },
                 contentAlignment = Alignment.Center
             ) {
-                if (die == null) label("?", 72, ivory) else DieCard(die, slot)
+                if (die == null) Label("?", 72, ivory) else DieCard(die, slot)
             }
         }
     }
@@ -193,13 +196,13 @@ private fun DieCard(die: Die, slot: Int) {
     val text = if (used) Color(0xffa4b6bd) else ink
     Box(Modifier.size(if (used) 154.dp else 180.dp).background(color, shape).then(frame)) {
         Box(Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 7.dp)) {
-            label(die.face.toString(), 32, text)
+            Label(die.face.toString(), 32, text)
         }
         Box(Modifier.align(Alignment.Center).offset(y = (-16).dp)) {
-            label(chessSymbol(die.face), if (used) 94 else 114, text)
+            Label(chessSymbol(die.face), if (used) 94 else 114, text)
         }
         Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp)) {
-            label(
+            Label(
                 when (die.state) {
                     DieState.BLOCKED -> "Blocked"
                     DieState.USED -> "Used"
@@ -215,7 +218,7 @@ private fun DieCard(die: Die, slot: Int) {
 @Composable
 private fun MatchHistory(history: List<Turn>, t: Turn) {
     Column(Modifier.height(235.dp)) {
-        for (h in history.takeLast(4)) label(
+        for (h in history.takeLast(4)) Label(
             h.index.toString() +
                 "   " +
                 (if (h.side == 0) "W" else "B") +
@@ -282,7 +285,7 @@ fun MainScreen() {
 
 @Composable
 private fun Option(text: String, w: Int = 496, click: () -> Unit) {
-    Button(onClick = click, modifier = Modifier.size(w.dp, 88.dp)) { label(text, 33) }
+    Button(onClick = click, modifier = Modifier.size(w.dp, 88.dp)) { Label(text, 33) }
 }
 
 @Composable
@@ -292,13 +295,13 @@ private fun PlayPanel(tray: DiceTray, board: SpatialBoard, back: () -> Unit) {
     with(session) {
         LaunchedEffect(session, confirmExit) {
             if (confirmExit) {
-                delay(7000)
+                delay(7.seconds)
                 confirmExit = false
             }
         }
         LaunchedEffect(session, notice) {
             if (notice != null) {
-                delay(1400)
+                delay(1400.milliseconds)
                 notice = null
             }
         }
@@ -328,10 +331,10 @@ private fun PlayContent(session: PlaySession, back: () -> Unit) {
                 .size(590.dp, 1050.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            label(BRAND_LABEL, 29, mint)
-            label(GAME_TITLE, 68)
-            label("You  ·  White     /     Aggressive", 34, ivory)
-            label(
+            Label(BRAND_LABEL, 29, mint)
+            Label(GAME_TITLE, 68)
+            Label("You  ·  White     /     Aggressive", 34, ivory)
+            Label(
                 when {
                     retrying -> RETRY_HINT
                     notice != null -> notice.orEmpty()
@@ -345,7 +348,7 @@ private fun PlayContent(session: PlaySession, back: () -> Unit) {
             )
             PlayDice(session, c)
             PlayOptions(session, c, back)
-            label(
+            Label(
                 if (confirmExit && !over) "Leave this game?"
                 else if (turn.index == 0) "Roll to begin"
                 else "Turn " + turn.index + "    " + turn.moves.joinToString("   "),
@@ -365,7 +368,7 @@ private class PlaySession(val board: SpatialBoard, val tray: DiceTray) {
     private var pending: CompletableDeferred<String>? = null
     var rollGate by mutableStateOf<CompletableDeferred<Unit>?>(null)
     var states by mutableStateOf(listOf<Die>())
-    var page by mutableStateOf(0)
+    var page by mutableIntStateOf(0)
     var over by mutableStateOf(false)
     var confirmExit by mutableStateOf(false)
     var notice by mutableStateOf<String?>(null)
@@ -426,7 +429,7 @@ private class PlaySession(val board: SpatialBoard, val tray: DiceTray) {
         for ((j, move) in t.moves.withIndex()) {
             val frame = turn
             display(withContext(Dispatchers.Default) { frame.feedback(nextMove = move) })
-            delay(180)
+            delay(180.milliseconds)
             board.show(t.frames[j + 1], move)
             turn = t.copy(position = t.frames[j + 1], moves = t.moves.take(j + 1))
         }
@@ -496,7 +499,7 @@ private class PlaySession(val board: SpatialBoard, val tray: DiceTray) {
                     over = true
                     return
                 }
-                delay(if (t.moves.isEmpty()) 1500 else 700)
+                delay(if (t.moves.isEmpty()) 1500.milliseconds else 700.milliseconds)
             }
             error("Turn limit reached")
         } catch (e: CancellationException) {
@@ -513,7 +516,7 @@ private class PlaySession(val board: SpatialBoard, val tray: DiceTray) {
 private fun PlayDice(session: PlaySession, c: Choice?) {
     with(session) {
         if (states.isEmpty())
-            label(
+            Label(
                 when {
                     retrying -> RETRY_REASON
                     rollGate != null -> "Tap a die or Roll dice"
@@ -594,36 +597,36 @@ private fun ExitControls(session: PlaySession, back: () -> Unit) {
 
 @Composable
 private fun RulesPanel(back: () -> Unit) {
-    var page by remember { mutableStateOf(0) }
+    var page by remember { mutableIntStateOf(0) }
     Column(
         Modifier.background(ink, RoundedCornerShape(54.dp)).padding(46.dp).size(590.dp, 1050.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        label("HOW TO PLAY       ${page + 1} / 2", 32, mint)
+        Label("HOW TO PLAY       ${page + 1} / 2", 32, mint)
         if (page == 0) {
-            label("Capture the king", 54)
-            label("Tap a die to roll all three. Each die lets you move a matching piece.", 36)
-            label("1  ♟︎ Pawn          4  ♜︎ Rook", 39, amber)
-            label("2  ♞︎ Knight        5  ♛︎ Queen", 39, amber)
-            label("3  ♝︎ Bishop        6  ♚︎ King", 39, amber)
-            label("Tap a piece, then a mint circle to move or a coral circle to capture.", 36)
-            label("Tap Back to change your choice.", 34, mint)
+            Label("Capture the king", 54)
+            Label("Tap a die to roll all three. Each die lets you move a matching piece.", 36)
+            Label("1  ♟︎ Pawn          4  ♜︎ Rook", 39, amber)
+            Label("2  ♞︎ Knight        5  ♛︎ Queen", 39, amber)
+            Label("3  ♝︎ Bishop        6  ♚︎ King", 39, amber)
+            Label("Tap a piece, then a mint circle to move or a coral circle to capture.", 36)
+            Label("Tap Back to change your choice.", 34, mint)
         } else {
-            label("Order matters", 54)
-            label(
+            Label("Order matters", 54)
+            Label(
                 "Use as many dice as possible. The board highlights choices that let you do this.",
                 36
             )
-            label("Try a pawn first", 40, amber)
-            label(
+            Label("Try a pawn first", 40, amber)
+            Label(
                 "Moving d2 to d4 can open the way for your queen on d1. A grey die can become playable.",
                 36
             )
-            label(
+            Label(
                 "You can move a piece twice with two matching dice. Castling uses a king and a rook die.",
                 35
             )
-            label("Taking the king wins immediately.", 34, mint)
+            Label("Taking the king wins immediately.", 34, mint)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Option(MAIN_MENU, 288) { back() }
@@ -647,9 +650,9 @@ private fun Modes(tray: DiceTray, board: SpatialBoard) {
                     .size(564.dp, 950.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                label(BRAND_LABEL, 29, mint)
-                label(GAME_TITLE, 72)
-                label("Roll three dice. Move the matching pieces. Capture the king.", 37)
+                Label(BRAND_LABEL, 29, mint)
+                Label(GAME_TITLE, 72)
+                Label("Roll three dice. Move the matching pieces. Capture the king.", 37)
                 Option("Play white") { mode = "player" }
                 Option("Watch bots") { mode = "auto" }
                 Option("How to play") { mode = "rules" }
@@ -695,10 +698,8 @@ private fun BoardControls(
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("board", 0) }
     var mode by remember {
-        mutableStateOf(
-            BoardMode.values().find { it.name == prefs.getString("mode", null) }
-                ?: BoardMode.TABLETOP
-        )
+        val savedMode = prefs.getString("mode", null)
+        mutableStateOf(BoardMode.entries.find { it.name == savedMode } ?: BoardMode.TABLETOP)
     }
     var editing by remember { mutableStateOf(false) }
     var aligning by remember(editing, mode) { mutableStateOf(false) }
@@ -730,15 +731,14 @@ private fun BoardControls(
     ApplyPlacement(board, tray, panel, mode, view, panelView)
     fun update(next: BoardView) {
         view = next.bounded()
-        prefs
-            .edit()
-            .putInt("$mode.size", view.size)
-            .putInt("$mode.distance", view.distance)
-            .putInt("$mode.tilt", view.tilt)
-            .putInt("$mode.height", view.height)
-            .putInt("$mode.yaw", view.yaw)
-            .putInt("$mode.lateral", view.lateral)
-            .apply()
+        prefs.edit {
+            putInt("$mode.size", view.size)
+            putInt("$mode.distance", view.distance)
+            putInt("$mode.tilt", view.tilt)
+            putInt("$mode.height", view.height)
+            putInt("$mode.yaw", view.yaw)
+            putInt("$mode.lateral", view.lateral)
+        }
     }
     // Keep the game and its running coroutines composed when only the settings are visible.
     androidx.compose.ui.layout.Layout(
@@ -753,7 +753,7 @@ private fun BoardControls(
                     modifier =
                         Modifier.size(634.dp, 102.dp).background(ink, RoundedCornerShape(50.dp))
                 ) {
-                    label("Placement  ·  " + mode.title, 35, mint)
+                    Label("Placement  ·  " + mode.title, 35, mint)
                 }
             }
             if (editing)
@@ -769,11 +769,11 @@ private fun BoardControls(
                         }
                         Option("Done", 310) { editing = false }
                     }
-                    label("PLACEMENT   /   " + mode.title.uppercase(), 39, mint)
+                    Label("PLACEMENT   /   " + mode.title.uppercase(), 39, mint)
                     if (!aligning)
-                        BoardPresets(mode, view, ::update) {
-                            mode = it
-                            prefs.edit().putString("mode", it.name).apply()
+                        BoardPresets(mode, view, ::update) { selected ->
+                            mode = selected
+                            prefs.edit { putString("mode", selected.name) }
                         }
                     if (table) {
                         Option(if (aligning) "Lock table" else "Adjust table", 590) {
@@ -781,8 +781,8 @@ private fun BoardControls(
                         }
                     }
                     if (table && !aligning) {
-                        label("Table position locked", 37, mint)
-                        label("Reset keeps the table in place.", 32)
+                        Label("Table position locked", 37, mint)
+                        Label("Reset keeps the table in place.", 32)
                     }
                     if (!table || aligning) PlacementSteps(table, view, ::update)
                     if (!aligning)
@@ -794,7 +794,7 @@ private fun BoardControls(
                         ) {
                             update(view.copy(tilt = view.tilt + 5 * it))
                         }
-                    label("Settings saved automatically", 32, mint)
+                    Label("Settings saved automatically", 32, mint)
                 }
         }
     ) { children, constraints ->
@@ -811,9 +811,9 @@ private fun BoardPresets(
     choose: (BoardMode) -> Unit
 ) {
 
-    for (m in BoardMode.values()) {
+    for (m in BoardMode.entries) {
         Button(onClick = { choose(m) }, modifier = Modifier.size(590.dp, 80.dp)) {
-            label(if (mode == m) "✓  " + m.title else m.title, 37, if (mode == m) amber else ivory)
+            Label(if (mode == m) "✓  " + m.title else m.title, 37, if (mode == m) amber else ivory)
         }
     }
 
@@ -887,8 +887,8 @@ private fun Stepper(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            label(title, 37)
-            label(value, 37, amber)
+            Label(title, 37)
+            Label(value, 37, amber)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             for (direction in listOf(-1, 1)) {
@@ -897,7 +897,7 @@ private fun Stepper(
                     onClick = { if (enabled) change(direction) },
                     modifier = Modifier.size(286.dp, 84.dp)
                 ) {
-                    label(if (direction < 0) "−" else "+", 48, if (enabled) ivory else Color.Gray)
+                    Label(if (direction < 0) "−" else "+", 48, if (enabled) ivory else Color.Gray)
                 }
             }
         }
