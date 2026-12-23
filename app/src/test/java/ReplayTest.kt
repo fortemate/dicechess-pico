@@ -38,7 +38,7 @@ class ReplayTest {
     @Test
     fun boundary() {
         assertEquals(1, play(43, 2).last().result)
-        assertThrows(IllegalStateException::class.java) { play(43, 1).forEach {} }
+        assertThrows(IllegalStateException::class.java) { play(43, 1).last() }
     }
 
     @Test
@@ -56,7 +56,7 @@ class ReplayTest {
 
 private fun play(seed: Long, limit: Int = 300) = sequence {
     val game = Match(seed, limit)
-    val random = java.util.Random(seed)
+    val random = Random(seed)
     for (i in 1..limit) {
         val turn = game.advance(i, List(3) { 1 + random.nextInt(6) }, random.nextLong())
         yield(turn)

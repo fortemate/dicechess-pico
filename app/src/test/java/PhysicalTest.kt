@@ -5,6 +5,8 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PhysicalTest {
+    private val settledRoll = Regex("""settled=\[[1-6], [1-6], [1-6]]""")
+
     @Test
     fun noDoubleRollOrInvalidDie() {
         val match = Match(42)
@@ -36,7 +38,7 @@ class PhysicalTest {
             do {
                 number++
                 val settled = lines.next()
-                check(settled.matches(Regex("settled=\\[[1-6], [1-6], [1-6]\\]")))
+                check(settled.matches(settledRoll))
                 val dice = settled.filter { it.isDigit() }.map { it.digitToInt() }
                 assertEquals("ROLL|$number|" + dice.joinToString(""), lines.next())
                 val turn = game.advance(number, dice)

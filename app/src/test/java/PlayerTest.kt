@@ -87,7 +87,7 @@ class PlayerTest {
                             random.nextLong()
                         )
                         .first()
-                var choice = Choice(game.legal()).pick(move.take(2)).first
+                val choice = Choice(game.legal()).pick(move.take(2)).first
                 val (next, chosen) = choice.pick(move.substring(2, 4))
                 val uci = chosen ?: next.pick(move).second
                 assertEquals(move, uci)
