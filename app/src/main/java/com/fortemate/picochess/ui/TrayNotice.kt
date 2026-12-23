@@ -16,11 +16,16 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 
 // A visual child only. No collider, input target or physical body.
-internal class TrayNotice(parent: Entity, lift: Float) {
+internal class TrayNotice(
+    parent: Entity,
+    lift: Float,
+    text: String = "↻ Rolling again…",
+    z: Float = -.332f
+) {
     private val material =
         UnlitMaterial.create(BlendingMode.TRANSPARENT).apply {
             setBaseColor(Color4(1f, 1f, 1f, 1f))
-            setBaseColorTexture(TextureResource.create(noticeTexture()))
+            setBaseColorTexture(TextureResource.create(noticeTexture(text)))
         }
     private val sign = Entity()
     private var shownAt = 0L
@@ -29,19 +34,25 @@ internal class TrayNotice(parent: Entity, lift: Float) {
     init {
         sign.components.set(ModelComponent(MeshResource.createPlane(.72f, .144f, 0f), material))
         sign.components.get<TransformComponent>()!!.apply {
-            setPosition(Vector3(0f, lift + .024f, -.332f))
+            setPosition(Vector3(0f, lift + .024f, z))
         }
         facePlayer(BoardMode.TABLETOP)
         parent.addChild(sign)
         hide()
     }
 
-    fun facePlayer(mode: BoardMode) {
+    fun facePlayer(mode: BoardMode, parentPitch: Float = 0f) {
         val pitch = if (mode == BoardMode.TABLETOP) -70.0 else -25.0
-        val half = Math.toRadians(pitch).toFloat() / 2
+        val half = (Math.toRadians(pitch).toFloat() - parentPitch) / 2
         sign.components
             .get<TransformComponent>()!!
             .setQuaternion(Quat(sin(half), 0f, 0f, cos(half)))
+    }
+
+    fun show() {
+        sign.enabled = true
+        alpha = 1f
+        material.setOpacity(alpha)
     }
 
     fun hide() {
@@ -77,7 +88,7 @@ internal fun RetryNotice(tray: DiceTray, retrying: Boolean) {
     LaunchedEffect(tray, retrying) { tray.notice.update(retrying) }
 }
 
-private fun noticeTexture(): Bitmap {
+private fun noticeTexture(text: String): Bitmap {
     val bitmap = createBitmap(800, 160)
     val canvas = Canvas(bitmap)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -87,6 +98,6 @@ private fun noticeTexture(): Bitmap {
     paint.textSize = 82f
     paint.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     paint.textAlign = Paint.Align.CENTER
-    canvas.drawText("↻ Rolling again…", 400f, 80f - (paint.ascent() + paint.descent()) / 2, paint)
+    canvas.drawText(text, 400f, 80f - (paint.ascent() + paint.descent()) / 2, paint)
     return bitmap
 }

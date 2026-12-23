@@ -33,13 +33,13 @@ private const val RETRY_HINT = "Rolling again…"
 private const val RETRY_REASON = "Dice didn’t settle"
 private const val GAME_TITLE = "Dice Chess"
 private const val BRAND_LABEL = "F O R T E M A T E     /     P I C O"
-private val ivory = Color(0xfffaf5e3)
-private val mint = Color(0xff86e0bd)
-private val amber = Color(0xffffbd72)
-private val ink = Color(0xff11232b)
+internal val ivory = Color(0xfffaf5e3)
+internal val mint = Color(0xff86e0bd)
+internal val amber = Color(0xffffbd72)
+internal val ink = Color(0xff11232b)
 
 @Composable
-private fun Label(s: String, n: Int, c: Color = ivory) {
+internal fun Label(s: String, n: Int, c: Color = ivory) {
     Text(text = s, fontSize = n.sp, color = c)
 }
 
@@ -160,7 +160,7 @@ private fun matchStatus(t: Turn, failure: String, rolling: Boolean, completed: I
 private val dieColors = listOf(ivory, Color(0xffcee6d3), Color(0xffffba8c))
 
 @Composable
-private fun DieCards(dice: List<Die>, onSelect: ((Int) -> Unit)? = null) {
+internal fun DieCards(dice: List<Die>, onSelect: ((Int) -> Unit)? = null) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         repeat(3) { slot ->
             val die = dice.getOrNull(slot)
@@ -275,16 +275,12 @@ fun MainScreen() {
                 content.addEntity(it)
             }
         },
-        attachments = {
-            AttachmentPanel(id = "match") {
-                panel?.let { BoardControls(board, tray, it) { Modes(tray, board) } }
-            }
-        }
+        attachments = { AttachmentPanel(id = "match") { panel?.let { Modes(tray, board, it) } } }
     )
 }
 
 @Composable
-private fun Option(text: String, w: Int = 496, click: () -> Unit) {
+internal fun Option(text: String, w: Int = 496, click: () -> Unit) {
     Button(onClick = click, modifier = Modifier.size(w.dp, 88.dp)) { Label(text, 33) }
 }
 
@@ -636,27 +632,91 @@ private fun RulesPanel(back: () -> Unit) {
 }
 
 @Composable
-private fun Modes(tray: DiceTray, board: SpatialBoard) {
-    var mode by remember { mutableStateOf("menu") }
-    when (mode) {
-        "player" -> PlayPanel(tray, board) { mode = "menu" }
-        "rules" -> RulesPanel { mode = "menu" }
-        "auto" -> MatchPanel(tray, board) { mode = "menu" }
-        else -> {
-            LaunchedEffect(Unit) { board.reset() }
-            Column(
-                Modifier.background(ink, RoundedCornerShape(54.dp))
-                    .padding(50.dp)
-                    .size(564.dp, 950.dp),
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                Label(BRAND_LABEL, 29, mint)
-                Label(GAME_TITLE, 72)
-                Label("Roll three dice. Move the matching pieces. Capture the king.", 37)
-                Option("Play white") { mode = "player" }
-                Option("Watch bots") { mode = "auto" }
-                Option("How to play") { mode = "rules" }
+private fun Modes(tray: DiceTray, board: SpatialBoard, panel: TransformComponent) {
+    val context = LocalContext.current
+    val onboarding = remember { context.getSharedPreferences("onboarding", 0) }
+    var mode by remember {
+        val returning = context.getSharedPreferences("board", 0).all.isNotEmpty()
+        mutableStateOf(
+            if (returning || onboarding.getBoolean("offered", false)) "menu" else "offer"
+        )
+    }
+    if (mode == "offer" || mode == "tutorial") {
+        LessonLayout(board, tray, panel) {
+            if (mode == "offer") {
+                TutorialOffer { learn ->
+                    onboarding.edit { putBoolean("offered", true) }
+                    mode = if (learn) "tutorial" else "menu"
+                }
+            } else {
+                TutorialPanel(board, tray, play = { mode = "player" }, leave = { mode = "menu" })
             }
+        }
+        return
+    }
+    BoardControls(board, tray, panel) {
+        when (mode) {
+            "player" -> PlayPanel(tray, board) { mode = "menu" }
+            "rules" -> RulesPanel { mode = "menu" }
+            "auto" -> MatchPanel(tray, board) { mode = "menu" }
+            else -> {
+                LaunchedEffect(Unit) { board.reset() }
+                Column(
+                    Modifier.background(ink, RoundedCornerShape(54.dp))
+                        .padding(50.dp)
+                        .size(564.dp, 950.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Label(BRAND_LABEL, 29, mint)
+                    Label(GAME_TITLE, 72)
+                    Label("Roll three dice. Move the matching pieces. Capture the king.", 37)
+                    Option("Play white") { mode = "player" }
+                    Option("Learn to play") { mode = "tutorial" }
+                    Option("Watch bots") { mode = "auto" }
+                    Option("How to play") { mode = "rules" }
+                }
+            }
+        }
+    }
+}
+
+private fun android.content.SharedPreferences.savedView(mode: BoardMode): BoardView {
+    val v = mode.defaults
+    return BoardView(
+            getInt("$mode.size", v.size),
+            getInt("$mode.distance", v.distance),
+            getInt("$mode.tilt", v.tilt),
+            getInt("$mode.height", v.height),
+            getInt("$mode.yaw", v.yaw),
+            getInt("$mode.lateral", v.lateral)
+        )
+        .bounded()
+}
+
+@Composable
+private fun LessonLayout(
+    board: SpatialBoard,
+    tray: DiceTray,
+    panel: TransformComponent,
+    content: @Composable () -> Unit
+) {
+    val context = LocalContext.current
+    val calibrated = remember {
+        context.getSharedPreferences("board", 0).savedView(BoardMode.TABLETOP)
+    }
+    var table by remember { mutableStateOf(false) }
+    val lesson = remember(table) { LessonPlacement(table, calibrated) }
+    ApplyPlacement(board, tray, panel, lesson.placement, lesson.panel)
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        content()
+        Button(
+            onClick = { table = !table },
+            modifier = Modifier.size(634.dp, 94.dp).background(ink, RoundedCornerShape(50.dp))
+        ) {
+            Label(if (table) "Switch to front view" else "Switch to table view", 36, mint)
         }
     }
 }
@@ -666,24 +726,16 @@ private fun ApplyPlacement(
     board: SpatialBoard,
     tray: DiceTray,
     panel: TransformComponent,
-    mode: BoardMode,
-    view: BoardView,
-    panelView: BoardView
+    placement: Placement,
+    pose: PanelPose
 ) {
-    LaunchedEffect(mode, view, panelView) {
+    LaunchedEffect(placement, pose) {
         tray.place {
-            val pose = Placement(mode, panelView)
-            board.position(mode, view, tray)
-            if (mode == BoardMode.TABLETOP) {
-                val half = -Math.toRadians(65.0).toFloat() / 2
-                panel.setScaleVector(Vector3(.41f))
-                panel.setQuaternion(Quat(sin(half), 0f, 0f, cos(half)))
-                panel.setPosition(Vector3(pose.panelX, pose.panelY, pose.panelZ))
-            } else {
-                panel.setScaleVector(Vector3(1f))
-                panel.setQuaternion(Quat(0f, 0f, 0f, 1f))
-                panel.setPosition(Vector3(.77f, .185f, .02f))
-            }
+            board.position(placement, tray)
+            val half = -Math.toRadians(pose.pitch.toDouble()).toFloat() / 2
+            panel.setScaleVector(Vector3(pose.scale))
+            panel.setQuaternion(Quat(sin(half), 0f, 0f, cos(half)))
+            panel.setPosition(Vector3(pose.x, pose.y, pose.z))
         }
     }
 }
@@ -704,21 +756,7 @@ private fun BoardControls(
     var editing by remember { mutableStateOf(false) }
     var aligning by remember(editing, mode) { mutableStateOf(false) }
     val table = mode == BoardMode.TABLETOP
-    var view by
-        remember(mode) {
-            val v = mode.defaults
-            mutableStateOf(
-                BoardView(
-                        prefs.getInt("$mode.size", v.size),
-                        prefs.getInt("$mode.distance", v.distance),
-                        prefs.getInt("$mode.tilt", v.tilt),
-                        prefs.getInt("$mode.height", v.height),
-                        prefs.getInt("$mode.yaw", v.yaw),
-                        prefs.getInt("$mode.lateral", v.lateral)
-                    )
-                    .bounded()
-            )
-        }
+    var view by remember(mode) { mutableStateOf(prefs.savedView(mode)) }
     SideEffect {
         board.adjusting = editing
         if (editing) {
@@ -728,7 +766,7 @@ private fun BoardControls(
     }
     // Keep the control surface reachable while the player adjusts the set.
     val panelView = remember(mode, editing) { view }.takeIf { editing } ?: view
-    ApplyPlacement(board, tray, panel, mode, view, panelView)
+    ApplyPlacement(board, tray, panel, Placement(mode, view), PanelPose.game(mode, panelView))
     fun update(next: BoardView) {
         view = next.bounded()
         prefs.edit {

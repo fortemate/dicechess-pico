@@ -60,10 +60,22 @@ internal data class BoardView(
 }
 
 // Local +Z points toward the player. Yaw rotates the pair about their midpoint.
-internal class Placement(mode: BoardMode, view: BoardView) {
+internal data class Placement(
+    val mode: BoardMode,
+    val view: BoardView,
+    private val lesson: Boolean = false
+) {
     private val table = mode == BoardMode.TABLETOP
     val boardScale = view.scale * if (table) .443f else 1f
-    val trayScale = if (table) .27f else 1f
+    // Scripted practice dice can tilt with the board. Dynamic dice must always roll on level felt.
+    private val tiltedTray = lesson && !table
+    val trayPitch = if (tiltedTray) view.radians else 0f
+    val trayScale =
+        when {
+            table -> .27f
+            tiltedTray -> .78f
+            else -> 1f
+        }
     val yaw = view.yaw * PI.toFloat() / 180f
 
     val y = view.height / 100f
@@ -95,5 +107,42 @@ internal class Placement(mode: BoardMode, view: BoardView) {
     val boardY =
         if (table) plane + .071f * boardScale * cos(view.radians) + rim * sin(view.radians)
         else view.y
-    val trayY = if (table) plane + .708f * trayScale else 0f
+    // Rotate around the felt, not the tray entity origin high above it.
+    private val pivot = -TRAY_FELT_Y * trayScale
+    val trayY =
+        when {
+            table -> plane + .708f * trayScale
+            tiltedTray -> TRAY_FELT_Y + pivot * cos(trayPitch)
+            else -> 0f
+        }
+    val trayZ = separation / 2 + pivot * sin(trayPitch)
+}
+
+// Attachment coordinates in SpatialView space. Pitch is measured back from vertical.
+internal data class PanelPose(
+    val x: Float,
+    val y: Float,
+    val z: Float,
+    val scale: Float,
+    val pitch: Int = 0
+) {
+    companion object {
+        fun game(mode: BoardMode, view: BoardView): PanelPose {
+            if (mode != BoardMode.TABLETOP) return PanelPose(.77f, .185f, .02f, 1f)
+            val pose = Placement(mode, view)
+            return PanelPose(pose.panelX, pose.panelY, pose.panelZ, .41f, 65)
+        }
+    }
+}
+
+// Lessons have their own temporary view. Switching it must not rewrite a calibrated table.
+internal class LessonPlacement(table: Boolean, calibrated: BoardView) {
+    val mode = if (table) BoardMode.TABLETOP else BoardMode.FOCUS
+    val view =
+        if (table) calibrated else BoardView(size = 95, distance = -15, tilt = 60, height = -4)
+    val placement = Placement(mode, view, lesson = true)
+    val panel =
+        if (table) {
+            PanelPose(placement.panelX + .023f, placement.panelY + .04f, placement.panelZ, .47f, 35)
+        } else PanelPose(.683f, .065f, .18f, 1.36f)
 }
