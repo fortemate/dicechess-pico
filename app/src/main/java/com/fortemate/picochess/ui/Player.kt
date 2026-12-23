@@ -47,9 +47,9 @@ data class Choice(
 }
 
 /** Every prompt belongs to exactly one immutable pre-move position. */
-class PlayerGame(seed: Long) {
+class PlayerGame(seed: Long, start: String = START) {
     private val random = Random(seed)
-    private var state = Engine.canonical(START)
+    private var state = Engine.canonical(start)
     private var number = 0
     private lateinit var rolled: com.fortemate.picochess.engine.RolledTurn
     private var waiting = false
