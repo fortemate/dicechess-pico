@@ -4,6 +4,12 @@ Allow 10–15 minutes with the test build installed. We want to know whether the
 
 Start seated with room to move your hands. Use your usual input method. Stop if you feel discomfort. If the panel is out of view, tell us where you found it or what you could see at launch.
 
+## First launch and lessons
+
+If Thinkle offers a tutorial, choose **Learn to play**. On a returning installation, open it from the main menu. Check whether you can read the upright panel and the top faces of all three dice. Tap a die, then select a pawn. Switch to table view and back before moving. The same pawn, dice and destination dots should stay selected. Tap a dot to move.
+
+Use **Main menu** to return to the game layout. Check that the tray is level again and that any earlier table adjustments are intact. The lesson uses a fixed roll. The following checks use physical rolls.
+
 ## 1. Place the set
 
 - Before adjusting anything, look at the near and far edges. Can you see the whole board, the dice and the panel without leaning?
@@ -35,6 +41,7 @@ Reply privately to the person who shared the build. Text is enough. Please omit 
 ```text
 Headset model, OS and build ID (or APK filename)
 Input method and approximate minutes played
+Lesson readability and selection after switching views
 Placement, tilt and comfort at the far edge
 Tap test — intended / highlighted / selected square
 View after my roll / bot roll / automatic recovery

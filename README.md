@@ -6,6 +6,14 @@ This is Fortemate’s Kotlin prototype for the PICO Space Program. You can play 
 
 ![Classic chess set at the starting position with a flat, symmetrical walnut frame](docs/classic.png)
 
+## Learn to play
+
+Choose **Learn to play** on the welcome screen or main menu. Thinkle guides you through six short lessons on the actual board. Tap a die or **Roll dice** to start. Practice rolls are fixed. In a real match the dice use physics.
+
+Lessons open with the board and dice tray both tilted 60° toward you and the teaching panel upright. The tray stays level in table view and in every real match. **Switch to table view** uses your saved Tabletop setup with a raised teaching panel. **Switch to front view** brings the lesson back up. Both keep your current roll and selection. Leaving the lesson restores your usual game layout.
+
+Choose any highlighted piece and tap a mint dot or a coral capture ring. The panel offers one example at a time if the board is hard to reach. Use **Back** to undo a selection. The lessons cover spending three dice, blocked pieces, opening a path, passing, capturing a pawn and taking the king. **Play white** starts a fresh game after the last lesson. **Main menu** leaves the tutorial at any time.
+
 ## Play
 
 Testing on a PICO headset? Follow the [10–15 minute playtest](docs/headset-playtest.md) and send us your observations.
@@ -133,3 +141,5 @@ PICO_REPLAY_GAMES=1000 ./gradlew :app:testDebugUnitTest --tests '*PlayerReplayTe
 ## Licensing and origin
 
 Fortemate source is licensed under [AGPL-3.0-only](LICENSE). The engine retains its own license. The Android scaffold was adapted from [PICO Physics](https://github.com/Pico-Developer/PICO-Spatial-SDK-Sample-Physics/tree/47fa856) under [Apache 2.0](LICENSE-APACHE). See [PICO’s copyright notice](PICO-NOTICE.txt). We changed the package, resources, dependencies and scene, replacing the domino sample with the chess client. The Gradle wrapper is distributed under Apache 2.0. PICO SDK binaries are not included.
+
+The Thinkle portrait comes from Fortemate’s Dice Chess character set. It is reserved for Fortemate’s Dice Chess applications and excluded from the code license. See [the portrait notice](app/src/main/assets/THINKLE-NOTICE.txt). Replace it in independent forks.
