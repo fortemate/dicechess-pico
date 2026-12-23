@@ -666,24 +666,16 @@ private fun ApplyPlacement(
     board: SpatialBoard,
     tray: DiceTray,
     panel: TransformComponent,
-    mode: BoardMode,
-    view: BoardView,
-    panelView: BoardView
+    placement: Placement,
+    pose: PanelPose
 ) {
-    LaunchedEffect(mode, view, panelView) {
+    LaunchedEffect(placement, pose) {
         tray.place {
-            val pose = Placement(mode, panelView)
-            board.position(mode, view, tray)
-            if (mode == BoardMode.TABLETOP) {
-                val half = -Math.toRadians(65.0).toFloat() / 2
-                panel.setScaleVector(Vector3(.41f))
-                panel.setQuaternion(Quat(sin(half), 0f, 0f, cos(half)))
-                panel.setPosition(Vector3(pose.panelX, pose.panelY, pose.panelZ))
-            } else {
-                panel.setScaleVector(Vector3(1f))
-                panel.setQuaternion(Quat(0f, 0f, 0f, 1f))
-                panel.setPosition(Vector3(.77f, .185f, .02f))
-            }
+            board.position(placement, tray)
+            val half = -Math.toRadians(pose.pitch.toDouble()).toFloat() / 2
+            panel.setScaleVector(Vector3(pose.scale))
+            panel.setQuaternion(Quat(sin(half), 0f, 0f, cos(half)))
+            panel.setPosition(Vector3(pose.x, pose.y, pose.z))
         }
     }
 }
@@ -728,7 +720,7 @@ private fun BoardControls(
     }
     // Keep the control surface reachable while the player adjusts the set.
     val panelView = remember(mode, editing) { view }.takeIf { editing } ?: view
-    ApplyPlacement(board, tray, panel, mode, view, panelView)
+    ApplyPlacement(board, tray, panel, Placement(mode, view), PanelPose.game(mode, panelView))
     fun update(next: BoardView) {
         view = next.bounded()
         prefs.edit {

@@ -11,8 +11,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+private const val TRAY_LIFT = -.508f
+internal const val TRAY_FELT_Y = TRAY_LIFT - .15f
+
 class DiceTray {
-    private val lift = -.508f
+    private val lift = TRAY_LIFT
     val root = Entity()
     private val dice = mutableListOf<Entity>()
     private val size = Vector3(.105f)
@@ -89,7 +92,11 @@ class DiceTray {
     internal lateinit var notice: TrayNotice
         private set
 
+    internal lateinit var rollPrompt: TrayNotice
+        private set
+
     fun setup() {
+        rollPrompt = TrayNotice(root, lift, "Tap a die", z = -.145f)
         notice = TrayNotice(root, lift)
         val teal = ClassicMaterials.surface(ClassicMaterials.felt(), .97f)
         val wood = ClassicMaterials.surface(ClassicMaterials.wood(0xff743d24.toInt(), 9))
@@ -107,7 +114,7 @@ class DiceTray {
                 .place(MeshResource.createBox(dim, .009f), mat, Vector3(x, y + lift, z))
                 .collider(dim)
         }
-        slab(0f, -.175f, 0f, 1.08f, .05f, .64f, teal)
+        slab(0f, TRAY_FELT_Y - lift - .025f, 0f, 1.08f, .05f, .64f, teal)
         for (sign in listOf(-1f, 1f)) {
             slab(sign * .55f, -.11f, 0f, .025f, .17f, .69f, wood)
             if (sign < 0) slab(0f, -.122f, -.332f, 1.08f, .145f, .025f, wood)
@@ -122,11 +129,10 @@ class DiceTray {
         val cube = MeshResource.createBox(size, .011f)
         val dot = MeshResource.createSphere(.008f)
         val ink = material(.058f, .022f, .013f)
-        val preview = listOf(ChessFace.KNIGHT, ChessFace.KING, ChessFace.QUEEN)
         for (i in 0..2) {
             val body = material(1f, 1f, 1f).apply { setBaseColor(colors[i]) }
             bodies.add(body)
-            val die = root.place(cube, body, Vector3((i - 1) * .25f, lift - .0975f, .08f))
+            val die = root.place(cube, body, Vector3((i - 1) * .25f, TRAY_FELT_Y + .0525f, .08f))
             die.collider(size)
             die.components.set(InteractableComponent())
             die.components.set(HoverEffectComponent())
@@ -134,11 +140,34 @@ class DiceTray {
             for (face in ChessFace.entries) for (pip in face.pips) {
                 die.place(dot, ink, face.dotPosition(pip))
             }
-            val q = preview[i].rotation
-            val front = Quat(-.70710677f, 0f, 0f, .70710677f)
-            die.components
-                .get<TransformComponent>()!!
-                .setQuaternion(front * Quat(-q.x, -q.y, -q.z, q.w))
+        }
+        readyDice()
+    }
+
+    internal fun readyDice() {
+        feedback(emptyList())
+        poseDice(listOf(2, 6, 5), 1f)
+    }
+
+    // Only the tutorial animates a predetermined roll. Real matches use simulate().
+    internal suspend fun practiceRoll(faces: List<Int>) =
+        physics.withLock {
+            for (frame in 0..24) {
+                poseDice(faces, frame / 24f)
+                if (frame < 24) delay(22.milliseconds)
+            }
+        }
+
+    private fun poseDice(faces: List<Int>, progress: Float) {
+        val bounce = 4f * progress * (1f - progress)
+        for ((i, die) in dice.withIndex()) {
+            val q = ChessFace.entries[faces[i] - 1].rotation
+            val half = ((1f - progress) * (i + 1) - .25f) * PI.toFloat()
+            val spin = Quat(sin(half), 0f, 0f, cos(half))
+            die.components.get<TransformComponent>()!!.apply {
+                setPosition(Vector3((i - 1) * .25f, TRAY_FELT_Y + .0525f + bounce * .15f, .08f))
+                setQuaternion(spin * Quat(-q.x, -q.y, -q.z, q.w))
+            }
         }
     }
 

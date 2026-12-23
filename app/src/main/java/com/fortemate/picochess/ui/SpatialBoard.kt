@@ -215,22 +215,28 @@ class SpatialBoard {
         layer(ClassicMaterials.surface(classicTop()), FRAME_SIDE, -.004f, .008f, 0f)
     }
 
-    internal fun position(mode: BoardMode, view: BoardView, tray: DiceTray) {
-        val pose = Placement(mode, view)
+    internal fun position(pose: Placement, tray: DiceTray) {
+        val mode = pose.mode
+        val view = pose.view
         pair.move(Vector3(pose.x, pose.y, pose.z))
         pair.components
             .get<TransformComponent>()!!
             .setQuaternion(Quat(0f, sin(pose.yaw / 2), 0f, cos(pose.yaw / 2)))
         tray.notice.facePlayer(mode)
-        tray.root.move(Vector3(0f, pose.trayY, pose.separation / 2))
-        tray.root.components.get<TransformComponent>()!!.setScaleVector(Vector3(pose.trayScale))
+        tray.rollPrompt.facePlayer(mode, pose.trayPitch)
+        tray.root.components.get<TransformComponent>()!!.apply {
+            val half = pose.trayPitch / 2
+            setPosition(Vector3(0f, pose.trayY, pose.trayZ))
+            setQuaternion(Quat(sin(half), 0f, 0f, cos(half)))
+            setScaleVector(Vector3(pose.trayScale))
+        }
         root.move(Vector3(0f, pose.boardY, -pose.separation / 2))
         val angle = view.radians / 2
         root.components.get<TransformComponent>()!!.setScaleVector(Vector3(pose.boardScale))
         root.components
             .get<TransformComponent>()!!
             .setQuaternion(Quat(sin(angle), 0f, 0f, cos(angle)))
-        android.util.Log.i("FortematePlay", "VIEW|$view|$mode")
+        android.util.Log.i("FortematePlay", "VIEW|$view|$mode|trayPitchRad=${pose.trayPitch}")
     }
 
     fun setup(space: SpatialCoordinateSpaceConverter, tray: DiceTray) {
@@ -363,10 +369,10 @@ class SpatialBoard {
         target.destroy()
     }
 
-    fun reset() {
+    fun reset(position: String = START) {
         preview(null)
         hints(null)
-        sync(layout(START))
+        sync(layout(position))
         marks.forEach { it.enabled = false }
     }
 

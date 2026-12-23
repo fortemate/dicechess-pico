@@ -112,4 +112,69 @@ class BoardViewTest {
             }
         }
     }
+
+    @Test
+    fun frontLessonIsUprightAndIndependentOfTableCalibration() {
+        val offset = BoardView(115, 10, 0, -20, 45, -30)
+        val lesson = LessonPlacement(false, offset)
+        val second = LessonPlacement(false, BoardMode.TABLETOP.defaults)
+        assertEquals(second.view, lesson.view)
+        assertEquals(second.panel, lesson.panel)
+        assertEquals(0, lesson.panel.pitch)
+        assertTrue(lesson.panel.scale > PanelPose.game(lesson.mode, lesson.view).scale)
+        assertTrue(lesson.view.tilt >= 45)
+        assertEquals(lesson.view.bounded(), lesson.view)
+        val board = Placement(lesson.mode, lesson.view)
+        val right = board.x + (FRAME_SIDE + .039f) * board.boardScale / 2
+        // Allow for the width of the panel and perspective at the near edge.
+        assertTrue(lesson.panel.x - .28f * lesson.panel.scale > right)
+    }
+
+    @Test
+    fun tableLessonUsesCalibratedSetAndRaisesOnlyThePanel() {
+        val saved = BoardView(105, 5, 15, 8, -20, 6)
+        val lesson = LessonPlacement(true, saved)
+        assertEquals(BoardMode.TABLETOP, lesson.mode)
+        assertEquals(saved, lesson.view)
+        val usual = PanelPose.game(BoardMode.TABLETOP, saved)
+        assertTrue(lesson.panel.y > usual.y)
+        assertTrue(lesson.panel.pitch < usual.pitch)
+        assertTrue(lesson.panel.scale > usual.scale)
+        assertTrue(lesson.panel.x - .28f * lesson.panel.scale >= usual.x - .28f * usual.scale)
+    }
+
+    @Test
+    fun frontLessonRotatesTrayAroundFeltAndClearsBoard() {
+        val pose = LessonPlacement(false, BoardMode.TABLETOP.defaults).placement
+        assertEquals(pose.view.radians, pose.trayPitch, .00001f)
+        val felt = TRAY_FELT_Y * pose.trayScale
+        val y = pose.trayY + felt * cos(pose.trayPitch)
+        val z = pose.trayZ + felt * sin(pose.trayPitch)
+        assertEquals(TRAY_FELT_Y, y, .00001f)
+        assertEquals(pose.separation / 2, z, .00001f)
+        val top = y + pose.trayScale * (.345f * sin(pose.trayPitch) + .125f * cos(pose.trayPitch))
+        val rim = (FRAME_SIDE + .039f) / 2
+        val base =
+            pose.boardY -
+                pose.boardScale * (rim * sin(pose.view.radians) + .071f * cos(pose.view.radians))
+        assertTrue(top < base)
+    }
+
+    @Test
+    fun everyPhysicalRollAndTableLessonKeepTrayLevel() {
+        for (mode in BoardMode.entries) {
+            for (tilt in 0..65 step 5) {
+                val view = mode.defaults.copy(tilt = tilt)
+                val game = Placement(mode, view)
+                assertEquals(0f, game.trayPitch, 0f)
+                assertEquals(game.separation / 2, game.trayZ, 0f)
+                if (mode == BoardMode.TABLETOP) {
+                    val table = LessonPlacement(true, view).placement
+                    assertEquals(0f, table.trayPitch, 0f)
+                    assertEquals(game.trayY, table.trayY, 0f)
+                    assertEquals(game.trayZ, table.trayZ, 0f)
+                }
+            }
+        }
+    }
 }
