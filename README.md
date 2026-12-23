@@ -50,6 +50,14 @@ Run `./gradlew :app:lintDebug` to check the Android app locally. Open
 `app/build/reports/lint-results-debug.html` to review the findings. Android CI
 keeps the `android-lint` artifact for 14 days, including when lint reports errors.
 
+Qodana Community for Android runs separately on pull requests, pushes to
+`main` and manual Android CI runs. It scans the full project using the
+`qodana.recommended` profile in [qodana.yaml](qodana.yaml). Download
+`qodana-report` from the workflow run within 14 days to inspect the SARIF file.
+Findings are advisory. A failed scan or a missing report fails the job.
+To reproduce the scan locally, run `qodana scan` with Docker and the Qodana CLI.
+No Qodana Cloud token is required.
+
 ## Tabletop camera recovery (emulator only)
 
 Set up the view first, with downward pitch and no yaw or roll. Use one connected
