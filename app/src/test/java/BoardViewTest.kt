@@ -15,7 +15,7 @@ class BoardViewTest {
         assertEquals(.004f, normal.y, .002f)
         assertEquals(-.095f, normal.z, .001f)
         assertTrue(large.scale > normal.scale && large.z > normal.z)
-        for (mode in BoardMode.values()) assertEquals(mode.defaults, mode.defaults.bounded())
+        for (mode in BoardMode.entries) assertEquals(mode.defaults, mode.defaults.bounded())
     }
 
     @Test
@@ -36,7 +36,7 @@ class BoardViewTest {
 
     @Test
     fun translationAndYawAreSharedAcrossModes() {
-        for (mode in BoardMode.values()) {
+        for (mode in BoardMode.entries) {
             val a = mode.defaults.copy(distance = 0)
             val before = Placement(mode, a)
             val after = Placement(mode, a.copy(distance = 10, height = 15, yaw = -30))

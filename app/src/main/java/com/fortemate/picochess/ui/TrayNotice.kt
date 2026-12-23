@@ -6,10 +6,13 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.os.SystemClock
 import androidx.compose.runtime.*
+import androidx.core.graphics.createBitmap
 import com.pico.spatial.core.ecs.*
 import com.pico.spatial.core.ecs.resource.*
 import com.pico.spatial.core.math.*
 import kotlin.math.*
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 
 // A visual child only. No collider, input target or physical body.
@@ -54,14 +57,15 @@ internal class TrayNotice(parent: Entity, lift: Float) {
             shownAt = SystemClock.elapsedRealtime()
         } else {
             if (!sign.selfEnabled) return
-            delay((2000L - (SystemClock.elapsedRealtime() - shownAt)).coerceAtLeast(0))
+            val elapsed = (SystemClock.elapsedRealtime() - shownAt).milliseconds
+            if (elapsed < 2.seconds) delay(2.seconds - elapsed)
         }
         val start = alpha
         val target = if (visible) 1f else 0f
         for (frame in 1..10) {
             alpha = start + (target - start) * frame / 10f
             material.setOpacity(alpha)
-            delay(16)
+            delay(16.milliseconds)
         }
         if (!visible) hide()
     }
@@ -74,7 +78,7 @@ internal fun RetryNotice(tray: DiceTray, retrying: Boolean) {
 }
 
 private fun noticeTexture(): Bitmap {
-    val bitmap = Bitmap.createBitmap(800, 160, Bitmap.Config.ARGB_8888)
+    val bitmap = createBitmap(800, 160)
     val canvas = Canvas(bitmap)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     paint.color = 0xe611232b.toInt()
