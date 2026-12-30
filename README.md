@@ -32,6 +32,8 @@ The engine offers moves that lead to a legal turn. Use as many dice as possible 
 
 Open **Placement** below the side panel before or during a match. **Tabletop** starts with a flat 51 cm board and a 30 cm tray on the same virtual plane, **Comfort** starts at a 20° tilt and [**Focus**](docs/focus.png) brings a larger board 15 cm closer at 65°. For Tabletop, look down from above or increase the tilt to see past the pieces.
 
+Use **Panel tilt** to lean the controls back from upright (0°) to 65° in 5° steps. Tabletop starts at 35°. Comfort and Focus start upright. The angle previews immediately, even during a roll. The app remembers it separately for each preset. **Reset** restores the preset's panel angle. **Recenter** keeps your angle. Lessons use their own panel positions.
+
 In **Tabletop**, choose **Adjust table** to unlock calibration. **Side** shifts the set up to 30 cm left or right. **Recenter** restores the default offsets and rotation within the app while preserving size and tilt. **Lock table** protects your calibration.
 
 Move both objects together using **Height** (±20 cm in 1 cm steps) and **Distance** (15 cm closer to 10 cm farther in 5 cm steps). **Rotation** turns them around their shared midpoint in 5° steps up to 45° either way. Placement is manual. The app does not detect furniture. Changes during a roll wait for the simulation to finish.

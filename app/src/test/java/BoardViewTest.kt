@@ -138,9 +138,44 @@ class BoardViewTest {
         assertEquals(saved, lesson.view)
         val usual = PanelPose.game(BoardMode.TABLETOP, saved)
         assertTrue(lesson.panel.y > usual.y)
-        assertTrue(lesson.panel.pitch < usual.pitch)
+        assertEquals(35, lesson.panel.pitch)
+        assertEquals(35, usual.pitch)
         assertTrue(lesson.panel.scale > usual.scale)
         assertTrue(lesson.panel.x - .28f * lesson.panel.scale >= usual.x - .28f * usual.scale)
+    }
+
+    @Test
+    fun panelTiltIsIndependentOfBoardTiltAndHasSafeLimits() {
+        for (mode in BoardMode.entries) {
+            val view = mode.defaults.copy(tilt = 50)
+            val initial = PanelPose.game(mode, view)
+            assertEquals(if (mode == BoardMode.TABLETOP) 35 else 0, initial.pitch)
+            for (degrees in -5..70 step 5) {
+                val panel = PanelPose.game(mode, view, degrees)
+                assertEquals(degrees.coerceIn(0, 65), panel.pitch)
+                assertEquals(initial.x, panel.x, 0f)
+                assertEquals(initial.z, panel.z, 0f)
+                assertEquals(initial.scale, panel.scale, 0f)
+            }
+        }
+    }
+
+    @Test
+    fun tableControlsClearTheTrayBaseAtEveryTiltAndCalibrationHeight() {
+        for (height in -20..20) {
+            val view = BoardMode.TABLETOP.defaults.copy(height = height)
+            val placement = Placement(BoardMode.TABLETOP, view)
+            val surface = placement.y + placement.trayY - .708f * placement.trayScale
+            fun checkClearance(panel: PanelPose) {
+                val bottom =
+                    panel.y - .56 * panel.scale * cos(Math.toRadians(panel.pitch.toDouble()))
+                assertTrue("height=$height panel=$panel", bottom - surface >= .012 - .00001)
+            }
+            for (pitch in 0..65 step 5) checkClearance(
+                PanelPose.game(BoardMode.TABLETOP, view, pitch)
+            )
+            checkClearance(LessonPlacement(true, view).panel)
+        }
     }
 
     @Test

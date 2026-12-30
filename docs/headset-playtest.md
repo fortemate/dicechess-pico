@@ -15,6 +15,7 @@ Use **Main menu** to return to the game layout. Check that the tray is level aga
 - Before adjusting anything, look at the near and far edges. Can you see the whole board, the dice and the panel without leaning?
 - Open **Placement** below the panel. Choose **Tabletop**, set **Board tilt** to 0° and choose **Adjust table**. Alignment is manual. If a real table is visible, compare the virtual bases with its surface from a slight side angle.
 - Change **Height**, **Distance** and **Rotation** one step each. The board and tray should move together. The panel stays put while you adjust. Find a comfortable position, then choose **Lock table** and **Done**.
+- With the table locked, adjust **Panel tilt**. Is it easier to read upright or at 35°? Check that only the controls move and the bottom buttons stay above the table. Switch to Comfort and back to verify that Tabletop retains your angle.
 - Check that the panel is still reachable and clears the pieces. Note any gap above the table or clipping through it. Without a physical reference, skip the height comparison.
 
 ## 2. Try to catch a missed tap

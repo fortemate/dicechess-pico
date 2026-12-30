@@ -729,14 +729,13 @@ private fun ApplyPlacement(
     placement: Placement,
     pose: PanelPose
 ) {
-    LaunchedEffect(placement, pose) {
-        tray.place {
-            board.position(placement, tray)
-            val half = -Math.toRadians(pose.pitch.toDouble()).toFloat() / 2
-            panel.setScaleVector(Vector3(pose.scale))
-            panel.setQuaternion(Quat(sin(half), 0f, 0f, cos(half)))
-            panel.setPosition(Vector3(pose.x, pose.y, pose.z))
-        }
+    LaunchedEffect(placement) { tray.place { board.position(placement, tray) } }
+    // Panel-only adjustments must neither wait for nor disturb a physical roll.
+    LaunchedEffect(panel, pose) {
+        val half = -Math.toRadians(pose.pitch.toDouble()).toFloat() / 2
+        panel.setScaleVector(Vector3(pose.scale))
+        panel.setQuaternion(Quat(sin(half), 0f, 0f, cos(half)))
+        panel.setPosition(Vector3(pose.x, pose.y, pose.z))
     }
 }
 
@@ -757,6 +756,16 @@ private fun BoardControls(
     var aligning by remember(editing, mode) { mutableStateOf(false) }
     val table = mode == BoardMode.TABLETOP
     var view by remember(mode) { mutableStateOf(prefs.savedView(mode)) }
+    var panelTilt by
+        remember(mode) {
+            mutableIntStateOf(
+                prefs.getInt("$mode.panelTilt", mode.panelTilt).coerceIn(0, MAX_PANEL_TILT)
+            )
+        }
+    fun tiltPanel(degrees: Int) {
+        panelTilt = degrees.coerceIn(0, MAX_PANEL_TILT)
+        prefs.edit { putInt("$mode.panelTilt", panelTilt) }
+    }
     SideEffect {
         board.adjusting = editing
         if (editing) {
@@ -766,7 +775,13 @@ private fun BoardControls(
     }
     // Keep the control surface reachable while the player adjusts the set.
     val panelView = remember(mode, editing) { view }.takeIf { editing } ?: view
-    ApplyPlacement(board, tray, panel, Placement(mode, view), PanelPose.game(mode, panelView))
+    ApplyPlacement(
+        board,
+        tray,
+        panel,
+        Placement(mode, view),
+        PanelPose.game(mode, panelView, panelTilt)
+    )
     fun update(next: BoardView) {
         view = next.bounded()
         prefs.edit {
@@ -804,6 +819,7 @@ private fun BoardControls(
                     Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                         Option(if (aligning) "Recenter" else "Reset", 260) {
                             update(view.resetFor(mode, aligning))
+                            if (!aligning) tiltPanel(mode.panelTilt)
                         }
                         Option("Done", 310) { editing = false }
                     }
@@ -823,7 +839,7 @@ private fun BoardControls(
                         Label("Reset keeps the table in place.", 32)
                     }
                     if (!table || aligning) PlacementSteps(table, view, ::update)
-                    if (!aligning)
+                    if (!aligning) {
                         Stepper(
                             "Board tilt",
                             view.tilt.toString() + "°",
@@ -832,6 +848,15 @@ private fun BoardControls(
                         ) {
                             update(view.copy(tilt = view.tilt + 5 * it))
                         }
+                        Stepper(
+                            "Panel tilt",
+                            if (panelTilt == 0) "Upright" else "$panelTilt°",
+                            panelTilt > 0,
+                            panelTilt < MAX_PANEL_TILT
+                        ) {
+                            tiltPanel(panelTilt + 5 * it)
+                        }
+                    }
                     Label("Settings saved automatically", 32, mint)
                 }
         }
@@ -849,9 +874,11 @@ private fun BoardPresets(
     choose: (BoardMode) -> Unit
 ) {
 
-    for (m in BoardMode.entries) {
-        Button(onClick = { choose(m) }, modifier = Modifier.size(590.dp, 80.dp)) {
-            Label(if (mode == m) "✓  " + m.title else m.title, 37, if (mode == m) amber else ivory)
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        for (m in BoardMode.entries) {
+            Button(onClick = { choose(m) }, modifier = Modifier.weight(1f).height(84.dp)) {
+                Label(m.title, 32, if (mode == m) amber else ivory)
+            }
         }
     }
 
