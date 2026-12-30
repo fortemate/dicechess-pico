@@ -2,8 +2,10 @@ package com.fortemate.picochess.ui
 
 import kotlin.math.*
 
-internal enum class BoardMode(val title: String, val defaults: BoardView) {
-    TABLETOP("Tabletop", BoardView(100, 0, 0)),
+internal const val MAX_PANEL_TILT = 65
+
+internal enum class BoardMode(val title: String, val defaults: BoardView, val panelTilt: Int = 0) {
+    TABLETOP("Tabletop", BoardView(100, 0, 0), 35),
     COMFORT("Comfort", BoardView(100, 0, 20)),
     FOCUS("Focus", BoardView(115, -15, 65))
 }
@@ -102,7 +104,14 @@ internal data class Placement(
 
     // Both models have their origin above the bottom of their physical base.
     private val plane = -.518f
-    val panelY = y + plane + .15f
+
+    // Keep the bottom controls clear of the table, even when the panel stands upright.
+    fun tablePanel(pitch: Int, scale: Float): PanelPose {
+        val halfHeight = .56f * scale * cos(Math.toRadians(pitch.toDouble())).toFloat()
+        val panelY = y + plane + max(.15f, halfHeight + .012f)
+        return PanelPose(panelX, panelY, panelZ, scale, pitch)
+    }
+
     val panelZ = z - separation / 2 * cos(yaw) + .09f
     val boardY =
         if (table) plane + .071f * boardScale * cos(view.radians) + rim * sin(view.radians)
@@ -127,10 +136,10 @@ internal data class PanelPose(
     val pitch: Int = 0
 ) {
     companion object {
-        fun game(mode: BoardMode, view: BoardView): PanelPose {
-            if (mode != BoardMode.TABLETOP) return PanelPose(.77f, .185f, .02f, 1f)
-            val pose = Placement(mode, view)
-            return PanelPose(pose.panelX, pose.panelY, pose.panelZ, .41f, 65)
+        fun game(mode: BoardMode, view: BoardView, tilt: Int = mode.panelTilt): PanelPose {
+            val pitch = tilt.coerceIn(0, MAX_PANEL_TILT)
+            if (mode != BoardMode.TABLETOP) return PanelPose(.77f, .185f, .02f, 1f, pitch)
+            return Placement(mode, view).tablePanel(pitch, .41f)
         }
     }
 }
@@ -143,6 +152,6 @@ internal class LessonPlacement(table: Boolean, calibrated: BoardView) {
     val placement = Placement(mode, view, lesson = true)
     val panel =
         if (table) {
-            PanelPose(placement.panelX + .023f, placement.panelY + .04f, placement.panelZ, .47f, 35)
+            placement.tablePanel(35, .47f).copy(x = placement.panelX + .023f)
         } else PanelPose(.683f, .065f, .18f, 1.36f)
 }
