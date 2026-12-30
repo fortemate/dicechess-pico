@@ -839,30 +839,33 @@ private fun BoardControls(
                         Label("Reset keeps the table in place.", 32)
                     }
                     if (!table || aligning) PlacementSteps(table, view, ::update)
-                    if (!aligning) {
-                        Stepper(
-                            "Board tilt",
-                            view.tilt.toString() + "°",
-                            view.tilt > 0,
-                            view.tilt < 65
-                        ) {
-                            update(view.copy(tilt = view.tilt + 5 * it))
-                        }
-                        Stepper(
-                            "Panel tilt",
-                            if (panelTilt == 0) "Upright" else "$panelTilt°",
-                            panelTilt > 0,
-                            panelTilt < MAX_PANEL_TILT
-                        ) {
-                            tiltPanel(panelTilt + 5 * it)
-                        }
-                    }
+                    if (!aligning) TiltControls(view, panelTilt, ::update, ::tiltPanel)
                     Label("Settings saved automatically", 32, mint)
                 }
         }
     ) { children, constraints ->
         val active = children.last().measure(constraints)
         layout(active.width, active.height) { active.place(0, 0) }
+    }
+}
+
+@Composable
+private fun TiltControls(
+    view: BoardView,
+    panelTilt: Int,
+    update: (BoardView) -> Unit,
+    tiltPanel: (Int) -> Unit
+) {
+    Stepper("Board tilt", view.tilt.toString() + "°", view.tilt > 0, view.tilt < 65) {
+        update(view.copy(tilt = view.tilt + 5 * it))
+    }
+    Stepper(
+        "Panel tilt",
+        if (panelTilt == 0) "Upright" else "$panelTilt°",
+        panelTilt > 0,
+        panelTilt < MAX_PANEL_TILT
+    ) {
+        tiltPanel(panelTilt + 5 * it)
     }
 }
 
