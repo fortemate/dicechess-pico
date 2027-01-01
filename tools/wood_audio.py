@@ -25,34 +25,41 @@ CLIPS = {
 }
 
 
-def decode(ffmpeg, path, start, end, gain):
-    pcm = subprocess.check_output([
-        ffmpeg, "-v", "error", "-i", str(path), "-ac", "1",
-        "-ar", str(RATE), "-f", "s16le", "-"
-    ])
+def decode(ffmpeg, mp3, name, start, end, gain):
+    # Feed the exact bytes that passed the manifest check, never a CLI-supplied path.
+    pcm = subprocess.check_output(
+        [
+            ffmpeg, "-v", "error", "-f", "mp3", "-i", "pipe:0",
+            "-ac", "1", "-ar", str(RATE), "-f", "s16le", "pipe:1",
+        ],
+        input=mp3,
+    )
     samples = array.array("h", pcm)
     if sys.byteorder == "big":
         samples.byteswap()
     clip = array.array("h", (round(x * gain) for x in samples[start:end]))
     if len(clip) != end - start or not 0 < max(map(abs, clip)) < 32767:
-        raise ValueError(f"Check duration and peak of {path.name}")
+        raise ValueError(f"Check duration and peak of {name}")
     return clip
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("assets", type=Path, help="Local dicechess-assets checkout")
-    parser.add_argument("--ffmpeg", default="ffmpeg")
     args = parser.parse_args()
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        parser.error("FFmpeg is required on PATH")
     pack = args.assets / "sounds/elevenlabs-dicechess-sfx"
     exports = json.loads((pack / "manifest.json").read_text())["derivedExports"]
     clips = {}
     for cue, (name, start, end, gain) in CLIPS.items():
         relative = f"exports/mp3/{name}.mp3"
         source = pack / relative
-        if hashlib.sha256(source.read_bytes()).hexdigest() != exports[relative]["sha256"]:
+        mp3 = source.read_bytes()
+        if hashlib.sha256(mp3).hexdigest() != exports[relative]["sha256"]:
             raise ValueError(f"Unexpected audio file: {source}")
-        clips[cue] = decode(args.ffmpeg, source, start, end, gain)
+        clips[cue] = decode(ffmpeg, mp3, name, start, end, gain)
 
     (OUT / "audio").mkdir(parents=True, exist_ok=True)
     shutil.copyfile(pack / "LICENSE.txt", OUT / "WOOD-NOTICE.txt")
