@@ -31,9 +31,15 @@ If a tap goes astray, note the intended square, the last highlight and the piece
 
 ## 3. Watch both rolls and check comfort
 
+- With **Sound** on, listen for the roll at the tray and the landing at the destination square. Can you tell a capture from a normal move? Tap **Sound** to try **Low**, **Off** and **On** again. Note any late, missing or distracting sounds.
+
 - Pick a fixed reference in the room. Watch the board edge against it before and after your roll, then during the bot’s roll. If the view jumps, note whether the room moved too, whether the panel moved with the board and whether the view recovered on its own.
 - If **Rolling again…** appears above the tray, tell us whether you noticed it before the dice moved again. Skip this check if it never appears.
 - After several turns, can you distinguish the king, queen and bishop on the far side and read the dice cards without leaning? If you change the tilt, note the angle that helped. The tray should stay level.
+
+## 4. Pause and return (optional)
+
+Select a piece, briefly put the app in the background and return to it. Check the selection, destination dots, dice and panel tilt, then finish the move. If possible, pause again just after launching the dice for at least 35 seconds. The turn should resume without a chain of automatic retries or a stopped match. Report how you paused and whether you had to reopen the app. A cold start after process termination starts a new session.
 
 ## Send us a short report
 

@@ -15,6 +15,17 @@
  */
 package com.fortemate.picochess.platform
 
+import com.fortemate.picochess.ui.playClock
 import com.pico.spatial.ui.platform.stub.SpatialLaunchActivity
 
-class LaunchActivity : SpatialLaunchActivity()
+class LaunchActivity : SpatialLaunchActivity() {
+    override fun onResume() {
+        super.onResume()
+        playClock.setActive(true)
+    }
+
+    override fun onPause() {
+        playClock.setActive(false)
+        super.onPause()
+    }
+}

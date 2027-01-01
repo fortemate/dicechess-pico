@@ -1,18 +1,18 @@
 package com.fortemate.picochess.ui
 
+import androidx.compose.runtime.withFrameNanos
 import com.pico.spatial.core.coordinate.SpatialCoordinateSpaceConverter
 import com.pico.spatial.core.ecs.*
 import com.pico.spatial.core.ecs.resource.*
 import com.pico.spatial.core.math.*
 import kotlin.math.*
 import kotlin.time.Duration.Companion.milliseconds
-import kotlinx.coroutines.delay
 
-class SpatialBoard {
+internal class SpatialBoard(private val sounds: TableSounds) {
     // Keep an identity parent in SpatialView space for inverse hit transforms.
     val origin = Entity()
     private val pair = Entity().also { origin.addChild(it) }
-    private val root = Entity().also { pair.addChild(it) }
+    val root = Entity().also { pair.addChild(it) }
     private val surface = Entity()
     private lateinit var converter: SpatialCoordinateSpaceConverter
     var input: ((String) -> Unit)? = null
@@ -76,6 +76,7 @@ class SpatialBoard {
     fun hints(c: Choice?) {
         preview(null)
         choosing = c != null && c.promotion == null
+        val previous = lifted
         lifted?.let { tokens[it]?.second?.move(cell(it)) }
         lifted = null
         destinations.forEach { it.enabled = false }
@@ -87,6 +88,7 @@ class SpatialBoard {
             val src = square(c.from)
             lifted = src
             tokens[src]?.second?.move(cell(src, .032f))
+            if (src != previous) sounds.play(GameCue.SELECT, cell(src))
             marks[0].move(cell(square(c.from), .002f))
             marks[0].enabled = true
         }
@@ -236,10 +238,12 @@ class SpatialBoard {
         root.components
             .get<TransformComponent>()!!
             .setQuaternion(Quat(sin(angle), 0f, 0f, cos(angle)))
+        origin.enabled = true
         android.util.Log.i("FortematePlay", "VIEW|$view|$mode|trayPitchRad=${pose.trayPitch}")
     }
 
     fun setup(space: SpatialCoordinateSpaceConverter, tray: DiceTray) {
+        origin.enabled = false
         pair.addChild(tray.root)
         converter = space
         addFrame()
@@ -259,7 +263,17 @@ class SpatialBoard {
             mark.enabled = false
             marks.add(mark)
         }
-        reset()
+    }
+
+    // Mesh creation and convex collision shapes use the SDK thread. Give Android a
+    // frame to dispatch focus and lifecycle events between batches on cold starts.
+    internal suspend fun preparePieces() {
+        val start = layout(START)
+        for (pieces in start.entries.groupBy { it.value.uppercaseChar() }.values) {
+            withFrameNanos {}
+            playClock.awaitActive()
+            for ((i, c) in pieces) if (i !in tokens) addPiece(i, c)
+        }
     }
 
     private val targets = mutableMapOf<Char, ShapeResource>()
@@ -391,15 +405,17 @@ class SpatialBoard {
             token.second.enabled = false
             spare.getOrPut(token.first) { mutableListOf() }.add(token.second)
         }
-        for ((i, c) in board) if (i !in tokens) {
-            val e = spare[c]?.removeLastOrNull() ?: sculpt(c)
-            e.move(cell(i))
-            attachTarget(i, c, e)
-            e.enabled = true
-            tokens[i] = c to e
-        }
+        for ((i, c) in board) if (i !in tokens) addPiece(i, c)
         check(activeTargets.keys == board.keys)
         check(tokens.mapValues { it.value.first } == board)
+    }
+
+    private fun addPiece(i: Int, c: Char) {
+        val e = spare[c]?.removeLastOrNull() ?: sculpt(c)
+        e.move(cell(i))
+        attachTarget(i, c, e)
+        e.enabled = true
+        tokens[i] = c to e
     }
 
     suspend fun show(position: String, move: String) {
@@ -443,7 +459,7 @@ class SpatialBoard {
                         a.z + (b.z - a.z) * u
                     )
                 )
-                delay(22.milliseconds)
+                playClock.step(22.milliseconds)
             }
         } finally {
             victim?.setScaleVector(pieceScale())
@@ -451,5 +467,6 @@ class SpatialBoard {
             actor.move(a)
         }
         sync(after)
+        sounds.play(moveCue(victim != null, castle != null), b)
     }
 }

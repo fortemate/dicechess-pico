@@ -28,6 +28,14 @@ Dark dice are spent. Grey dice are blocked for now. Check them again after movin
 
 The engine offers moves that lead to a legal turn. Use as many dice as possible unless you capture the king first. A blocked roll passes automatically. Choose **Exit game** and then **Leave** to discard the current game. **Keep playing** or the next board selection cancels the request.
 
+## Game sounds
+
+Tap **Sound** below the panel to cycle through **On**, **Low** and **Off**. The setting is saved on this device and also applies to the lessons and bot matches.
+
+The dice sound comes from the tray. A soft tap confirms a piece selection and a knock marks its landing square. Captures and castling have their own sounds. In a game against the bot, listen for a cue when you can roll again. The board and panel show all the same information with sound off.
+
+Pausing stops active sounds. The pending roll or move resumes when the app returns to the foreground. In **Watch bots**, the same victory sound plays for either winner.
+
 ## Board settings
 
 Open **Placement** below the side panel before or during a match. **Tabletop** starts with a flat 51 cm board and a 30 cm tray on the same virtual plane, **Comfort** starts at a 20° tilt and [**Focus**](docs/focus.png) brings a larger board 15 cm closer at 65°. For Tabletop, look down from above or increase the tilt to see past the pieces.
@@ -52,7 +60,18 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -n com.fortemate.dicechess.pico/com.fortemate.picochess.platform.LaunchActivity
 ```
 
-Use **Watch bots** for a hands-free game. To see the settled rolls and moves, run `adb logcat -s DiceLab FortemateGame FortematePlay`.
+Use **Watch bots** for a hands-free game. To see the settled rolls, moves and sound cues, run `adb logcat -s DiceLab FortemateGame FortematePlay FortemateAudio`.
+
+### Optional wooden sounds for local testing
+
+The default build includes all 13 effects. Fortemate developers with access to the private sound pack can replace the six board and tray recordings in a debug build. Use Python 3.9+ and FFmpeg.
+
+```sh
+python3 tools/wood_audio.py ../dicechess-assets
+./gradlew -PwoodAudio=true :app:assembleDebug
+```
+
+The converter checks the source MP3s against the asset manifest and writes mono 48 kHz WAVs and the pack notice under the ignored `app/.gradle/woodAudio` directory. Keep these builds local. Omit the property to restore the default mix. Release builds always use the bundled CC0 clips.
 
 ## Code quality
 
@@ -145,3 +164,5 @@ PICO_REPLAY_GAMES=1000 ./gradlew :app:testDebugUnitTest --tests '*PlayerReplayTe
 Fortemate source is licensed under [AGPL-3.0-only](LICENSE). The engine retains its own license. The Android scaffold was adapted from [PICO Physics](https://github.com/Pico-Developer/PICO-Spatial-SDK-Sample-Physics/tree/47fa856) under [Apache 2.0](LICENSE-APACHE). See [PICO’s copyright notice](PICO-NOTICE.txt). We changed the package, resources, dependencies and scene, replacing the domino sample with the chess client. The Gradle wrapper is distributed under Apache 2.0. PICO SDK binaries are not included.
 
 The Thinkle portrait comes from Fortemate’s Dice Chess character set. It is reserved for Fortemate’s Dice Chess applications and excluded from the code license. See [the portrait notice](app/src/main/assets/THINKLE-NOTICE.txt). Replace it in independent forks.
+
+Sound effects from Kenney’s Casino Audio and Interface Sounds packs are CC0. See the [sound credits and source filenames](app/src/main/assets/SOUND-NOTICE.txt).

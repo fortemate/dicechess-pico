@@ -72,11 +72,12 @@ private fun MatchPanel(tray: DiceTray, board: SpatialBoard, back: () -> Unit) {
                     matchDice = dice
                     history = previous + frame
                 }
+                tray.sounds.finishTurn(next, spectating = true)
                 if (next.result != null) {
                     Log.i("FortemateGame", "DONE|$seed|${next.index}|${next.result}")
                     break
                 }
-                delay(540.milliseconds)
+                playClock.step(if (next.moves.isEmpty()) 360.milliseconds else 540.milliseconds)
             }
         } catch (e: CancellationException) {
             throw e
@@ -116,9 +117,19 @@ private fun MatchPanel(tray: DiceTray, board: SpatialBoard, back: () -> Unit) {
     }
 }
 
+// Let the last landing finish before announcing a pass or the result.
+private suspend fun TableSounds.finishTurn(turn: Turn, spectating: Boolean) {
+    val cue = turn.endCue(spectating) ?: return
+    playClock.step(if (turn.result == null) 180.milliseconds else 460.milliseconds)
+    play(cue)
+}
+
 private suspend fun DiceTray.settledRoll(number: Int, retrying: (Boolean) -> Unit): List<Int> =
     rollUntilSettled(retrying) { attempt ->
-        if (attempt > 1) Log.w("DiceLab", "Retry $number / ${attempt - 1}")
+        if (attempt > 1) {
+            Log.w("DiceLab", "Retry $number / ${attempt - 1}")
+            sounds.play(GameCue.RETRY)
+        }
         roll()
     }
 
@@ -143,7 +154,7 @@ private suspend fun showMatchFrames(
             ),
             dice
         )
-        if (i < next.moves.size) delay(180.milliseconds)
+        if (i < next.moves.size) playClock.step(180.milliseconds)
     }
 }
 
@@ -232,10 +243,11 @@ private fun MatchHistory(history: List<Turn>, t: Turn) {
 
 @Composable
 fun MainScreen() {
-    val board = remember { SpatialBoard() }
-    val tray = remember { DiceTray() }
-    var panel by remember { mutableStateOf<TransformComponent?>(null) }
     val context = LocalContext.current
+    val sounds = remember { TableSounds(context.getSharedPreferences("audio", 0)) }
+    val board = remember { SpatialBoard(sounds) }
+    val tray = remember { DiceTray(sounds) }
+    var panel by remember { mutableStateOf<TransformComponent?>(null) }
     SpatialView(
         modifier =
             Modifier.size(3200.dp, 2700.dp)
@@ -275,7 +287,23 @@ fun MainScreen() {
                 content.addEntity(it)
             }
         },
-        attachments = { AttachmentPanel(id = "match") { panel?.let { Modes(tray, board, it) } } }
+        attachments = {
+            AttachmentPanel(id = "match") {
+                panel?.let {
+                    LaunchedEffect(sounds) { sounds.bind(board.root, tray.root) }
+                    var ready by remember(board) { mutableStateOf(false) }
+                    LaunchedEffect(board) {
+                        board.preparePieces()
+                        ready = true
+                    }
+                    if (ready) Modes(tray, board, it)
+                    else
+                        Box(Modifier.background(ink, RoundedCornerShape(40.dp)).padding(40.dp)) {
+                            Label("Setting up the board…", 42, mint)
+                        }
+                }
+            }
+        }
     )
 }
 
@@ -376,6 +404,7 @@ private class PlaySession(val board: SpatialBoard, val tray: DiceTray) {
     }
 
     private fun update(next: Choice, slot: Int? = null) {
+        if (slot != null && next !== choice) tray.sounds.play(GameCue.DIE)
         choice = next
         page = 0
         board.hints(next)
@@ -425,7 +454,7 @@ private class PlaySession(val board: SpatialBoard, val tray: DiceTray) {
         for ((j, move) in t.moves.withIndex()) {
             val frame = turn
             display(withContext(Dispatchers.Default) { frame.feedback(nextMove = move) })
-            delay(180.milliseconds)
+            playClock.step(180.milliseconds)
             board.show(t.frames[j + 1], move)
             turn = t.copy(position = t.frames[j + 1], moves = t.moves.take(j + 1))
         }
@@ -475,6 +504,7 @@ private class PlaySession(val board: SpatialBoard, val tray: DiceTray) {
                     tray.feedback(emptyList())
                     val gate = CompletableDeferred<Unit>()
                     rollGate = gate
+                    if (n > 1) tray.sounds.play(GameCue.TURN)
                     gate.await()
                     rollGate = null
                 }
@@ -491,11 +521,10 @@ private class PlaySession(val board: SpatialBoard, val tray: DiceTray) {
                 display(t.feedback(previous = states))
                 Log.i("FortematePlay", t.trace())
                 hint = turnStatus(t)
-                if (t.result != null) {
-                    over = true
-                    return
-                }
-                delay(if (t.moves.isEmpty()) 1500.milliseconds else 700.milliseconds)
+                over = t.result != null
+                tray.sounds.finishTurn(t, spectating = false)
+                if (over) return
+                playClock.step(if (t.moves.isEmpty()) 1320.milliseconds else 700.milliseconds)
             }
             error("Turn limit reached")
         } catch (e: CancellationException) {
@@ -641,6 +670,7 @@ private fun Modes(tray: DiceTray, board: SpatialBoard, panel: TransformComponent
             if (returning || onboarding.getBoolean("offered", false)) "menu" else "offer"
         )
     }
+    DisposableEffect(mode) { onDispose { tray.sounds.stop() } }
     if (mode == "offer" || mode == "tutorial") {
         LessonLayout(board, tray, panel) {
             if (mode == "offer") {
@@ -712,11 +742,26 @@ private fun LessonLayout(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         content()
+        PanelFooter(tray.sounds, if (table) "Switch to front view" else "Switch to table view") {
+            table = !table
+        }
+    }
+}
+
+@Composable
+private fun PanelFooter(sounds: TableSounds, action: String, onClick: () -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Button(
-            onClick = { table = !table },
-            modifier = Modifier.size(634.dp, 94.dp).background(ink, RoundedCornerShape(50.dp))
+            onClick = onClick,
+            modifier = Modifier.size(400.dp, 102.dp).background(ink, RoundedCornerShape(50.dp))
         ) {
-            Label(if (table) "Switch to front view" else "Switch to table view", 36, mint)
+            Label(action, 33, mint)
+        }
+        Button(
+            onClick = sounds::cycle,
+            modifier = Modifier.size(220.dp, 102.dp).background(ink, RoundedCornerShape(50.dp))
+        ) {
+            Label("Sound  " + sounds.level.label, 32, mint)
         }
     }
 }
@@ -801,13 +846,7 @@ private fun BoardControls(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 game()
-                Button(
-                    onClick = { editing = true },
-                    modifier =
-                        Modifier.size(634.dp, 102.dp).background(ink, RoundedCornerShape(50.dp))
-                ) {
-                    Label("Placement  ·  " + mode.title, 35, mint)
-                }
+                PanelFooter(tray.sounds, "Placement  ·  " + mode.title) { editing = true }
             }
             if (editing)
                 Column(

@@ -21,6 +21,17 @@ android {
         ndk { abiFilters.add("arm64-v8a") }
     }
 
+    // Private sounds are opt-in and never part of a release or a normal debug build.
+    if (providers.gradleProperty("woodAudio").orNull == "true") {
+        val wood = file(".gradle/woodAudio")
+        check(
+            wood.resolve("WOOD-NOTICE.txt").isFile && wood.resolve("audio").listFiles()?.size == 6
+        ) {
+            "Run tools/wood_audio.py with the Fortemate assets checkout first"
+        }
+        sourceSets.getByName("debug").assets.directories.add(wood.path)
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true

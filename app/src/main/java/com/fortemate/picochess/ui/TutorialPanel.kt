@@ -70,6 +70,7 @@ private class Tutor(val board: SpatialBoard, val tray: DiceTray, val scope: Coro
 
     private fun update(next: Choice?, slot: Int? = null) {
         notice = null
+        if (slot != null && next !== choice) tray.sounds.play(GameCue.DIE)
         choice = next
         board.hints(next)
         cards = turn.feedback(next, previous = cards, preferred = slot)
