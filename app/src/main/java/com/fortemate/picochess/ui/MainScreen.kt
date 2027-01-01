@@ -493,23 +493,28 @@ private class PlaySession(val board: SpatialBoard, val tray: DiceTray) {
             else -> "Black passes"
         }
 
+    private suspend fun rollForTurn(number: Int): List<Int> {
+        states = emptyList()
+        val human = number % 2 == 1
+        if (human) {
+            hint = "Your turn"
+            tray.feedback(emptyList())
+            val gate = CompletableDeferred<Unit>()
+            rollGate = gate
+            if (number > 1) tray.sounds.play(GameCue.TURN)
+            gate.await()
+            rollGate = null
+        }
+        hint = if (human) "Rolling…" else "Black rolls"
+        return tray.settledRoll(number) { retrying = it }
+    }
+
     suspend fun play() {
         try {
             board.reset()
             val game = withContext(Dispatchers.Default) { PlayerGame(42) }
             for (n in 1..300) {
-                states = emptyList()
-                if (n % 2 == 1) {
-                    hint = "Your turn"
-                    tray.feedback(emptyList())
-                    val gate = CompletableDeferred<Unit>()
-                    rollGate = gate
-                    if (n > 1) tray.sounds.play(GameCue.TURN)
-                    gate.await()
-                    rollGate = null
-                }
-                hint = if (n % 2 == 1) "Rolling…" else "Black rolls"
-                val dice = tray.settledRoll(n) { retrying = it }
+                val dice = rollForTurn(n)
                 var t = withContext(Dispatchers.Default) { game.roll(dice) }
                 turn = t.copy(position = t.frames.first(), moves = emptyList(), result = null)
                 if (t.side == 1) {
