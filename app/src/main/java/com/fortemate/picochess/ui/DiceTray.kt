@@ -7,14 +7,13 @@ import com.pico.spatial.core.math.*
 import kotlin.math.*
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 private const val TRAY_LIFT = -.508f
 internal const val TRAY_FELT_Y = TRAY_LIFT - .15f
 
-class DiceTray {
+internal class DiceTray(val sounds: TableSounds) {
     private val lift = TRAY_LIFT
     val root = Entity()
     private val dice = mutableListOf<Entity>()
@@ -152,10 +151,12 @@ class DiceTray {
     // Only the tutorial animates a predetermined roll. Real matches use simulate().
     internal suspend fun practiceRoll(faces: List<Int>) =
         physics.withLock {
+            sounds.play(GameCue.ROLL)
             for (frame in 0..24) {
                 poseDice(faces, frame / 24f)
-                if (frame < 24) delay(22.milliseconds)
+                if (frame < 24) playClock.step(22.milliseconds)
             }
+            sounds.play(GameCue.LAND)
         }
 
     private fun poseDice(faces: List<Int>, progress: Float) {
@@ -202,15 +203,16 @@ class DiceTray {
         }
 
     private suspend fun simulate(): List<Int>? {
+        playClock.awaitActive()
         check(dice.size == 3)
         feedback(emptyList())
-        delay(65.milliseconds)
+        playClock.step(65.milliseconds)
         for ((i, die) in dice.withIndex()) {
             val transform = die.components.get<TransformComponent>()!!
             transform.setPosition(Vector3((i - 1) * .29f, .095f + lift, .11f))
             transform.setQuaternion(orientation())
         }
-        delay(160.milliseconds)
+        playClock.step(160.milliseconds)
         val heights = dice.map { it.components.get<TransformComponent>()!!.position.y - lift }
         if (heights.any { it < .08f }) {
             android.util.Log.w("DiceLab", "Launch below threshold: $heights")
@@ -240,16 +242,17 @@ class DiceTray {
             )
         }
         // A face only counts after the die rests on the felt, away from a tilted edge.
-        delay(115.milliseconds)
+        playClock.step(115.milliseconds)
         val flight = dice.map { it.components.get<TransformComponent>()!!.position.y - lift }
         android.util.Log.i("DiceLab", "flight=$flight")
-        delay(335.milliseconds)
+        sounds.play(GameCue.ROLL)
+        playClock.step(335.milliseconds)
         var previous = emptyList<DieSample>()
         var stable = 0
         val sampleLimit = 55
         val required = 5
         repeat(sampleLimit) { step ->
-            delay(80.milliseconds)
+            playClock.step(80.milliseconds)
             val sample =
                 dice.map { die ->
                     val p = die.components.get<TransformComponent>()!!.position
@@ -268,6 +271,7 @@ class DiceTray {
             if (stable >= required) {
                 val faces = sample.map { it.face }
                 android.util.Log.i("DiceLab", "settled=$faces")
+                sounds.play(GameCue.LAND)
                 return faces
             }
         }
